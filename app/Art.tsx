@@ -19,6 +19,8 @@ const palette = [
   "#ffc099",
 ];
 
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
 // Unmodified Microsoft Fluent Emoji assets. License at /fluent/LICENSE.txt.
 export function Face({ id }: { id: number }) {
   return (
@@ -27,7 +29,7 @@ export function Face({ id }: { id: number }) {
       alt=""
       draggable={false}
       style={{ backgroundColor: palette[id % palette.length] }}
-      src={"/fluent/" + names[id].toLowerCase() + ".svg"}
+      src={basePath + "/fluent/" + names[id].toLowerCase() + ".svg"}
     />
   );
 }
