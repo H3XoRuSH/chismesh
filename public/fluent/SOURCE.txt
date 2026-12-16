@@ -1,0 +1,21 @@
+Microsoft Fluent Emoji, flat SVGs, unmodified. See LICENSE.txt.
+https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets
+Includes the 32 neighbor portraits, Shushing Face and the Speech Balloon favicon.
+
+Additional portraits by asset directory and skin tone
+joy.svg  Woman singer/Medium/Flat/
+rex.svg  Man mechanic/Medium-Dark/Flat/
+bea.svg  Woman pilot/Medium-Light/Flat/
+cal.svg  Man firefighter/Medium/Flat/
+paz.svg  Woman judge/Medium-Dark/Flat/
+leo.svg  Man office worker/Medium/Flat/
+kit.svg  Woman construction worker/Medium-Light/Flat/
+eli.svg  Man astronaut/Medium-Dark/Flat/
+jem.svg  Woman curly hair/Medium/Flat/
+sam.svg  Man farmer/Medium-Light/Flat/
+ysa.svg  Woman detective/Medium/Flat/
+raj.svg  Man wearing turban/Medium-Dark/Flat/
+zoe.svg  Woman blonde hair/Light/Flat/
+art.svg  Man in tuxedo/Medium/Flat/
+len.svg  Woman factory worker/Medium-Dark/Flat/
+dom.svg  Man white hair/Medium-Light/Flat/

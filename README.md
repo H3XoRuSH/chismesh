@@ -1,0 +1,113 @@
+<p align="center">
+  <img src="app/icon.svg" alt="ChisMesh speech balloon icon" width="48" height="48">
+</p>
+
+<h1 align="center">ChisMesh</h1>
+
+<p align="center">
+  A browser-based Filipino logic puzzle where you pick two neighbors to spread a rumor across a 4x4 barangay map in three rounds.
+</p>
+
+ChisMesh generates deterministic graph-propagation puzzles on a 16-neighbor grid drawn from a 32-character cast. Each puzzle pairs a Filipino story from `lib/rumors.ts` (80 standard rumors and 20 surprise-party setups) with a board that has a small set of winning starter pairs.
+
+The app builds as a static Next.js 16 site with React 19. It stores progress in the browser, synthesizes click and wave tones with the Web Audio API, and respects `prefers-reduced-motion`.
+
+## Gameplay and rules
+
+Each board displays 16 neighbors connected by friendship lines. You select 2 starting neighbors and tap **Spread the chismis** to run a 3-round propagation wave:
+
+1. Round 0 starts with your 2 chosen neighbors knowing the rumor.
+2. Each subsequent round, every informed neighbor passes the rumor simultaneously along all outgoing links, moving one step per round.
+3. You win when every required neighbor hears the rumor within 3 rounds and no protected neighbor hears it.
+
+You can test as many distinct pairs as you want on the same board, while duplicate pairs are blocked. After a failed attempt, numbered badges mark the round each neighbor heard the rumor, `?` marks anyone who missed it, and the **How to play** dialog exposes a **Show one solution** preview.
+
+## Puzzle modes
+
+Each new puzzle draws one of 6 modes from `lib/generator.ts` and avoids repeating recent graph degree signatures.
+
+| Mode | Active rules | Propagation effect |
+| --- | --- | --- |
+| `Classic` | Standard links | All links are two-way; reach all 16 neighbors in 3 rounds. |
+| `Keeper` | 1 keeper | One interior neighbor hears the rumor and never passes it on. |
+| `Slow` | 1 slow neighbor | One interior neighbor waits an extra round (2 rounds total) before forwarding, including when picked as a starter. |
+| `One-way` | 4 directed links | Four edges carry arrows and transmit only in the arrow direction. |
+| `Mixed` | 1 keeper, 1 slow, 2 one-way | Combines a keeper, a slow neighbor, and 2 directed links on one board. |
+| `Surprise` | 1 secret neighbor | One outer neighbor must stay uninformed while the other 15 hear the rumor. |
+
+Every generated board passes `evaluate()` in `lib/generator.ts` with five constraints:
+
+- The graph is connected.
+- No single starter wins alone.
+- Between 1 and 3 winning pairs exist.
+- At least one near-miss pair shares a neighbor with a winning pair.
+- The two highest-degree neighbors cannot form a winning pair.
+
+## Getting started
+
+Requires Node.js 22.6 or newer (used for `--experimental-strip-types` and `node:test`).
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+3. Open `http://localhost:3000` in your browser.
+
+To build and serve the static export locally instead:
+
+```bash
+npm run build
+npm start
+```
+
+`npm start` serves the `out/` directory on `http://127.0.0.1:3000` via `scripts/serve.mjs`. Set the `PORT` environment variable to change the listening port.
+
+## Scripts
+
+| Command | Source | Purpose |
+| --- | --- | --- |
+| `npm run dev` | `next dev --webpack` | Runs the local dev server and enables `/workbench/`. |
+| `npm run build` | `next build --webpack` | Exports the static site to `out/`. |
+| `npm start` | `scripts/serve.mjs` | Serves `out/` on `127.0.0.1:3000` (or `PORT`). |
+| `npm run generate -- [Mode] [Seed]` | `scripts/generate.ts` | Prints a validated board JSON for an optional mode (`Classic` default) and unsigned 32-bit seed. |
+| `npm run check` | `tsc --noEmit` | Runs TypeScript type-checking across the workspace. |
+| `npm test` | `tests/engine.test.ts` | Runs engine, generator, cast, and persistence tests with `node:test`. |
+| `npm run test:browser` | `tests/browser.mjs` | Runs Playwright end-to-end checks against a running server. |
+
+> [!NOTE]
+> `npm run test:browser` expects a server running at `BASE_URL` (defaults to `http://127.0.0.1:3000`). Pass `CHROME_PATH` to target a local Chromium binary, and set `WORKBENCH=1` when testing against `npm run dev` to include `/workbench/` checks.
+
+## Puzzle workbench
+
+When running `npm run dev`, open `http://localhost:3000/workbench/` to inspect and edit boards. The route calls `notFound()` outside development builds (`app/workbench/page.tsx`).
+
+You can load your current saved puzzle from `localStorage` or generate new boards by mode, seed, and win limit. The editor also lets you toggle non-crossing links on the map, scrub rounds 0 to 3, preview a 320px width, and export validated boards as `chismesh-board.json`.
+
+## Project structure
+
+```text
+app/
+  Game.tsx           Main game UI, wave animation, Web Audio tones, and localStorage sync (chismis-endless-v1, chismis-sound)
+  Board.tsx          Interactive 4x4 SVG map, directed arrows, round badges, and ARIA labels
+  Art.tsx            Portrait renderer for unmodified Microsoft Fluent Emoji SVGs in public/fluent/
+  workbench/         Development-only puzzle inspector and board editor
+lib/
+  game.ts            Propagation simulator (simulate), exhaustive solver (solve), and neighbor roster
+  generator.ts       Seeded planar graph generator (generate), mode rules, and validator (evaluate)
+  session.ts         Puzzle progression, cast rotation (at least 6 new neighbors per puzzle), and save validation
+  rumors.ts          Filipino rumor and surprise-mode story pairs with win punchlines
+scripts/
+  generate.ts        CLI board generator
+  serve.mjs          Local static server for out/
+tests/
+  engine.test.ts     Unit tests for simulation, generation, cast assets, and save restoration
+  browser.mjs        Playwright end-to-end and responsive layout checks
+```

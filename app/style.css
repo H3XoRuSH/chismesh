@@ -1,0 +1,868 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  --paper: #fff9ee;
+  --ink: #292331;
+  --muted: #655e66;
+  --rule: #e0d8cc;
+  --coral: #ff7183;
+  --mint: #c4ecdf;
+  --yellow: #ffdf73;
+  --link: #a72742;
+  --signal: #eb405d;
+  --serif: "Newsreader Variable", Georgia, serif;
+  color: var(--ink);
+  background: var(--paper);
+  font:
+    400 16px/1.5 "Inter Variable",
+    Arial,
+    sans-serif;
+  letter-spacing: -0.012em;
+}
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+body {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 32px 5vw;
+}
+main {
+  width: min(100%, 960px);
+  min-width: 0;
+}
+button {
+  appearance: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:disabled,
+button[aria-disabled="true"] {
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 4px;
+}
+a {
+  color: var(--link);
+  text-underline-offset: 3px;
+}
+svg {
+  display: block;
+  flex-shrink: 0;
+  stroke-width: 1.7;
+}
+::selection {
+  background: #ffb7c2;
+}
+header,
+nav,
+footer,
+.help,
+.textBtn,
+.icon,
+.primary,
+.secondary,
+.rules div {
+  display: flex;
+  align-items: center;
+}
+header {
+  gap: 28px;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 18px;
+}
+.loading {
+  text-align: center;
+}
+.loading p {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.logo {
+  font: italic 720 42px/1 var(--serif);
+  letter-spacing: -0.06em;
+  padding-top: 6px;
+}
+nav {
+  font-size: 13px;
+}
+nav {
+  margin-left: auto;
+  margin-right: -11px;
+  gap: 15px;
+}
+.icon,
+.help,
+.textBtn {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 500;
+}
+.icon svg {
+  width: 20px;
+}
+footer {
+  margin-top: 32px;
+  padding-top: 19px;
+  border-top: 1px solid var(--rule);
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+}
+.kofi {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  gap: 6px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 550;
+}
+.kofi:hover {
+  color: var(--link);
+}
+nav .kofi {
+  display: none;
+}
+
+.layout {
+  display: grid;
+  margin-top: 32px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
+  column-gap: clamp(36px, 5.25vw, 65px);
+  grid-template-areas: "map ." "map rumor" "map controls" "map actions" "map .";
+  grid-template-rows: 1fr auto auto auto 1fr;
+}
+.rumor {
+  grid-area: rumor;
+  align-self: end;
+  padding: 23px 24px 21px;
+  background: var(--yellow);
+  border-radius: 16px;
+}
+.eyebrow {
+  font-weight: 650;
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.5;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  margin-bottom: 15px;
+}
+.rumor p {
+  font: 450 clamp(22px, 2.25vw, 26px)/1.22 var(--serif);
+  letter-spacing: -0.024em;
+  text-wrap: pretty;
+}
+.rumor .payoff {
+  margin-top: 10px;
+  color: #584638;
+  font-size: 19px;
+  font-style: italic;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.controls {
+  grid-area: controls;
+  padding: 26px 0;
+}
+h2 {
+  font-size: clamp(21px, 2.2vw, 25px);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  font-weight: 635;
+}
+.instruction {
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.rules div {
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.rules div + div {
+  margin-top: 6px;
+}
+.rules span {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: var(--ink);
+  background: #decaff;
+}
+.rules svg {
+  width: 14px;
+}
+.actions {
+  grid-area: actions;
+  align-self: start;
+}
+.actions small {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--link);
+}
+.primary,
+.secondary {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 8px;
+  gap: 9px;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 550;
+  transition: background 0.15s;
+}
+.primary {
+  width: 100%;
+  background: var(--coral);
+  color: var(--ink);
+}
+.primary:disabled {
+  background: #ffc1c8;
+  color: #69414b;
+}
+.secondary {
+  border: 1px solid #c9cec9;
+  font-size: 14px;
+  min-height: 44px;
+}
+.secondary:disabled {
+  color: var(--muted);
+}
+article > .textBtn {
+  margin: 6px auto 0;
+  font-size: 14px;
+  color: var(--link);
+}
+
+.boardWrap {
+  grid-area: map;
+  align-self: center;
+  container-type: inline-size;
+  min-width: 0;
+}
+.map {
+  width: 100%;
+  aspect-ratio: 1;
+  position: relative;
+  background: var(--mint);
+  border-radius: 18px;
+}
+.roads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: #605663;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.roads path {
+  stroke: var(--ink);
+  stroke-width: 2.2;
+}
+.roads .active,
+.active path,
+.travel {
+  stroke: var(--signal);
+  stroke-width: 2.55;
+}
+.trail {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: calc(1 - var(--progress, 0));
+}
+.whisper {
+  stroke-width: 8;
+  stroke-dasharray: 0.001 2;
+  stroke-dashoffset: calc(0 - var(--progress, 0));
+}
+.person {
+  display: flex;
+  align-items: center;
+  font-weight: 550;
+  font-size: clamp(12px, 2.8cqw, 14px);
+}
+.map .person {
+  position: absolute;
+  translate: -50% -50%;
+  width: max(44px, 12.9%);
+  aspect-ratio: 1;
+  justify-content: center;
+  border-radius: 50%;
+}
+.portrait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1.25px solid var(--ink);
+  transition:
+    border-color 0.14s,
+    background 0.14s,
+    box-shadow 0.14s;
+}
+.face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  padding: 6%;
+}
+.map .tag {
+  position: absolute;
+  top: calc(100% + 3px);
+  padding: 1px 5px;
+  line-height: 1.16;
+  background: var(--mint);
+  border-radius: 4px;
+}
+.picked .portrait {
+  box-shadow:
+    0 0 0 3px var(--yellow),
+    0 0 0 4px var(--ink);
+}
+.picked .tag {
+  color: var(--ink);
+  font-weight: 700;
+}
+.map .picked .tag {
+  background: var(--yellow);
+}
+.informed:not(.picked) .portrait {
+  border-color: var(--ink);
+  animation: heard 0.4s;
+}
+.badge,
+.role {
+  position: absolute;
+  top: -6%;
+  right: -9%;
+  display: grid;
+  place-items: center;
+  width: 35%;
+  min-width: 18px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: clamp(11px, 2.3cqw, 13px);
+  line-height: 1;
+  font-weight: 650;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--mint);
+  border: 1px solid currentColor;
+}
+.role {
+  left: -9%;
+  right: auto;
+  color: var(--ink);
+  background: #decaff;
+}
+.role svg,
+.badge svg {
+  width: 61%;
+  height: 61%;
+  stroke-width: 2;
+}
+.informed .badge {
+  color: var(--ink);
+  background: var(--paper);
+}
+.picked .badge {
+  color: var(--ink);
+  background: var(--yellow);
+}
+.leak .badge {
+  background: var(--ink);
+  color: white;
+}
+
+dialog {
+  max-height: 90svh;
+  width: min(420px, 92vw);
+  padding: 0;
+  background: var(--paper);
+  color: inherit;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  font-size: 15px;
+}
+dialog::backdrop {
+  background: rgb(23 31 29 / 0.36);
+}
+article {
+  padding: 28px;
+}
+article h2 {
+  padding-right: 36px;
+}
+article p,
+article small {
+  margin: 16px 0;
+  display: block;
+}
+article small {
+  color: var(--muted);
+  font-size: 13px;
+}
+article :last-child {
+  margin-bottom: 0;
+}
+.close {
+  position: absolute;
+  top: 18px;
+  right: 16px;
+}
+.demo {
+  display: flex;
+  justify-content: space-between;
+  background: linear-gradient(#828981, #828981) center / 95% 1px no-repeat;
+}
+.demo span {
+  display: grid;
+  place-items: center;
+  width: 12%;
+  aspect-ratio: 1;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.demo .on {
+  background: var(--coral);
+  color: var(--ink);
+}
+
+.workbench header {
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+.bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 40px;
+  font-size: 14px;
+}
+.bench .row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 13px;
+  margin: 20px 0;
+}
+.bench input,
+.bench select {
+  font: inherit;
+  border: 1px solid #b6bcb7;
+  border-radius: 5px;
+  padding: 7px;
+  accent-color: var(--link);
+}
+.bench input[type="number"] {
+  width: 92px;
+}
+.bench .primary {
+  margin-top: 24px;
+}
+
+@keyframes heard {
+  0% {
+    box-shadow: 0 0 0 0 var(--signal);
+  }
+  40% {
+    transform: scale(1.07);
+  }
+  100% {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+@media (hover: hover) {
+  .person[aria-disabled="false"]:hover .portrait {
+    box-shadow: 0 0 0 3px var(--yellow);
+  }
+  .textBtn:enabled:hover,
+  .help:hover,
+  .icon:hover {
+    color: var(--link);
+  }
+  .textBtn:enabled:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .primary:enabled:hover {
+    background: #ff586f;
+  }
+  .secondary:enabled:hover {
+    background: var(--yellow);
+    border-color: var(--link);
+  }
+}
+@container (max-width:360px) {
+  .map .tag {
+    top: 97%;
+    padding: 1px 3px;
+  }
+  .map .person {
+    margin-top: -2px;
+  }
+  .roads {
+    stroke-width: 2;
+  }
+  .roads path {
+    stroke-width: 2.7;
+  }
+}
+@media (min-width: 801px) and (max-width: 960px) {
+  .rumor {
+    padding: 17px;
+  }
+  .rumor .payoff {
+    font-size: 17px;
+  }
+  .controls {
+    padding: 18px 0;
+  }
+  .instruction {
+    font-size: 14px;
+  }
+  .layout {
+    column-gap: 40px;
+  }
+}
+.storyButton {
+  display: none;
+}
+@media (max-width: 800px) {
+  body:has(.workbench) {
+    padding: 18px 12px;
+    align-items: start;
+  }
+  .bench {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .workbench h2,
+  dialog h2 {
+    font-size: 20px;
+  }
+}
+/* The board takes the free space between the rules and the action row.
+   Use the dynamic viewport so expanding browser chrome reduces the map, not the tap targets. */
+@media (max-width: 800px), (max-width: 960px) and (max-height: 540px) {
+  body:has(.game) {
+    padding: 0 max(12px, env(safe-area-inset-right)) 0
+      max(12px, env(safe-area-inset-left));
+    min-height: 0;
+  }
+  .game {
+    height: 100vh;
+    height: 100dvh;
+    padding-block: max(4px, env(safe-area-inset-top))
+      max(clamp(16px, 2.5dvh, 24px), env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows:
+      auto auto auto minmax(280px, 1fr)
+      auto auto auto;
+    grid-template-areas:
+      "head head"
+      "rumor rumor"
+      "controls controls"
+      "map map"
+      "hint hint"
+      "primary next"
+      "storage storage";
+  }
+  .game header {
+    grid-area: head;
+    gap: 12px;
+    padding: 0;
+    border: 0;
+    margin-bottom: clamp(3px, 1dvh, 12px);
+  }
+  .game .logo {
+    font-size: clamp(29px, 8.75vw, 36px);
+  }
+  .game nav {
+    gap: 0;
+  }
+  .game nav .kofi {
+    display: inline-flex;
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+  .game .help span,
+  .game footer .kofi {
+    display: none;
+  }
+  .game .layout,
+  .game .actions,
+  .game footer {
+    display: contents;
+  }
+  .game .rumor {
+    padding: clamp(10px, 1.5dvh, 17px) 15px;
+    border-radius: 13px;
+  }
+  .game .rumor p {
+    font-size: clamp(17px, min(5.25vw, 2.4dvh), 23px);
+    line-height: 1.18;
+  }
+  .game .rumor .payoff {
+    margin-top: 5px;
+    font-size: 16px;
+  }
+  .game .eyebrow {
+    font-size: 10px;
+    margin-bottom: 6px;
+  }
+  .game .controls {
+    padding: clamp(7px, 1.5dvh, 20px) 0;
+  }
+  .game h2 {
+    font-size: 20px;
+  }
+  .game .instruction {
+    font-size: 14px;
+    line-height: 1.35;
+    margin-top: 4px;
+  }
+  /* Avoid moving the map when the two-line instructions become a round count. */
+  .game .controls:has(.rules) .instruction {
+    min-height: 2lh;
+  }
+  .game .rules div {
+    font-size: 13px;
+    margin-top: 5px;
+  }
+  .game .rules span {
+    height: 20px;
+    width: 20px;
+  }
+  .game .rules svg {
+    width: 13px;
+  }
+  .game .boardWrap {
+    align-self: stretch;
+    min-height: 0;
+    container-type: size;
+    display: grid;
+    place-items: center;
+    grid-template: 100% / 100%;
+  }
+  .game .map {
+    width: min(100cqw, 115cqh);
+    height: min(100cqh, 110cqw);
+    aspect-ratio: auto;
+  }
+  .game .map .person {
+    width: max(44px, min(12.9cqw, 12.9cqh));
+  }
+  .game .map .tag {
+    top: 99%;
+    font-size: clamp(12px, 3.5cqh, 14px);
+  }
+  .game .actions > .primary {
+    grid-area: primary;
+  }
+  .game .actions > .nextPuzzle {
+    grid-column-end: -1;
+  }
+  .game footer button {
+    grid-area: next;
+    margin-left: 9px;
+  }
+  .game footer button,
+  .game .actions > .primary {
+    margin-top: clamp(7px, 1.5dvh, 16px);
+  }
+  .game .actions .primary,
+  .game footer button {
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .game:has(.actions small[role]) .instruction {
+    display: none;
+  }
+  .game .actions .primary {
+    font-weight: 600;
+  }
+  .game .actions small {
+    grid-area: storage;
+    margin: 0;
+    font-size: 12px;
+  }
+  .game .actions small[role] {
+    grid-area: hint;
+    margin-top: 4px;
+  }
+}
+
+@media (max-width: 800px) and (max-height: 740px),
+  (max-width: 960px) and (max-height: 540px) {
+  .game {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .game .eyebrow {
+    display: none;
+  }
+  .game header {
+    margin-bottom: 3px;
+  }
+  .game .rumor {
+    padding: 9px 12px 7px;
+  }
+  .game .rumor p {
+    font-size: 17px;
+    line-height: 1.13;
+  }
+  .game .rumor .payoff {
+    font-size: 14px;
+    margin-top: 3px;
+  }
+  .game .controls {
+    padding: 6px 0;
+  }
+  .game h2 {
+    font-size: 18px;
+  }
+  .game .instruction {
+    font-size: 13px;
+    margin-top: 2px;
+    line-height: 1.25;
+  }
+  .game .rules div {
+    font-size: 12px;
+    margin-top: 3px;
+  }
+  .game .rules span {
+    width: 17px;
+    height: 17px;
+  }
+  .game .rules svg {
+    width: 12px;
+  }
+  .game .map .tag {
+    top: 94%;
+  }
+  .game footer button,
+  .game .actions > .primary {
+    margin-top: 7px;
+  }
+}
+@media (max-width: 365px) {
+  .game .actions .primary,
+  .game footer button {
+    padding-inline: 8px;
+    font-size: 13px;
+    gap: 5px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 960px) {
+  .game {
+    max-width: 870px;
+    grid-template-columns: minmax(284px, 1.15fr) minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(auto, 1fr) auto auto auto;
+    grid-template-areas: "map head head" "map rumor rumor" "map controls controls" "map hint hint" "map primary next" "map storage storage";
+  }
+  .game .boardWrap {
+    margin-right: clamp(8px, 2vw, 16px);
+    min-height: 280px;
+  }
+  .game .logo {
+    font-size: 27px;
+  }
+  .game .rumor {
+    align-self: center;
+  }
+  .game .controls {
+    align-self: center;
+  }
+  .game footer button,
+  .game .actions .primary {
+    margin-top: 0;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .game .actions > .primary {
+    margin-top: 0;
+  }
+}
+/* Keep the map and primary controls available even when vertical space is scarce. */
+@media (max-width: 800px) and (orientation: portrait) and (max-height: 639px),
+  (max-width: 960px) and (orientation: landscape) and (max-height: 374px),
+  (max-width: 700px) and (orientation: landscape) and (max-height: 400px) {
+  .game .storyButton {
+    align-self: center;
+    display: flex;
+    background: var(--yellow);
+    border-radius: 50%;
+  }
+  .game .rumor {
+    display: none;
+  }
+  .game header {
+    gap: 7px;
+  }
+  .game .logo {
+    font-size: 26px;
+  }
+}
+@media (orientation: landscape) and (max-width: 630px) and (max-height: 540px) {
+  .game .logo {
+    font-size: 23px;
+  }
+  .game nav .kofi span,
+  .game footer svg {
+    display: none;
+  }
+  .game .actions .primary,
+  .game footer button {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+  .travel {
+    display: none;
+  }
+}
