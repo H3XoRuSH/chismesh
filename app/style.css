@@ -2,6 +2,7 @@
   box-sizing: border-box;
 }
 :root {
+  color-scheme: light;
   --paper: #fff9ee;
   --ink: #292331;
   --muted: #655e66;
@@ -15,7 +16,7 @@
   color: var(--ink);
   background: var(--paper);
   font:
-    400 16px/1.5 "Inter Variable",
+    400 1rem/1.5 "Inter Variable",
     Arial,
     sans-serif;
   letter-spacing: -0.012em;
@@ -91,15 +92,15 @@ header {
 .loading p {
   margin-top: 8px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .logo {
-  font: italic 720 42px/1 var(--serif);
+  font: italic 720 2.625rem/1 var(--serif);
   letter-spacing: -0.06em;
   padding-top: 6px;
 }
 nav {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 nav {
   margin-left: auto;
@@ -124,7 +125,7 @@ footer {
   border-top: 1px solid var(--rule);
   justify-content: space-between;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .kofi {
   display: inline-flex;
@@ -135,8 +136,9 @@ footer {
   gap: 6px;
   color: var(--ink);
   text-decoration: none;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 550;
+  white-space: nowrap;
 }
 .kofi:hover {
   color: var(--link);
@@ -163,31 +165,33 @@ nav .kofi {
 .eyebrow {
   font-weight: 650;
   color: var(--ink);
-  font-size: 11px;
-  line-height: 1.5;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  margin-bottom: 15px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  margin-bottom: 10px;
 }
 .rumor p {
-  font: 450 clamp(22px, 2.25vw, 26px)/1.22 var(--serif);
+  font: 450 clamp(1.375rem, 2.25vw, 1.625rem)/1.22 var(--serif);
   letter-spacing: -0.024em;
   text-wrap: pretty;
 }
 .rumor .payoff {
   margin-top: 10px;
   color: #584638;
-  font-size: 19px;
+  font-size: 1.1875rem;
   font-style: italic;
   line-height: 1.35;
   letter-spacing: -0.01em;
+}
+.payoffInline {
+  display: none;
 }
 .controls {
   grid-area: controls;
   padding: 26px 0;
 }
 h2 {
-  font-size: clamp(21px, 2.2vw, 25px);
+  font-size: clamp(1.3125rem, 2.2vw, 1.5625rem);
   line-height: 1.25;
   letter-spacing: -0.04em;
   font-weight: 635;
@@ -195,14 +199,14 @@ h2 {
 .instruction {
   margin-top: 7px;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.55;
   text-wrap: pretty;
 }
 .rules div {
   gap: 8px;
   margin-top: 12px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
 }
 .rules div + div {
@@ -230,6 +234,34 @@ h2 {
   margin-bottom: 10px;
   color: var(--link);
 }
+.skipNotice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px 0 12px;
+  margin-bottom: 8px;
+  background: #f5ecdc;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+.skipNotice .textBtn {
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: 10px;
+  color: var(--link);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.solutionBtn {
+  margin-top: 6px;
+  justify-content: flex-start;
+  font-size: 0.875rem;
+  color: var(--link);
+}
 .primary,
 .secondary {
   min-height: 48px;
@@ -237,9 +269,11 @@ h2 {
   border-radius: 8px;
   gap: 9px;
   justify-content: center;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 550;
-  transition: background 0.15s;
+  transition:
+    background 0.15s,
+    transform 0.1s;
 }
 .primary {
   width: 100%;
@@ -251,8 +285,8 @@ h2 {
   color: #69414b;
 }
 .secondary {
-  border: 1px solid #c9cec9;
-  font-size: 14px;
+  border: 1px solid #8a8580;
+  font-size: 0.875rem;
   min-height: 44px;
 }
 .secondary:disabled {
@@ -260,7 +294,7 @@ h2 {
 }
 article > .textBtn {
   margin: 6px auto 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--link);
 }
 
@@ -311,7 +345,7 @@ article > .textBtn {
   display: flex;
   align-items: center;
   font-weight: 550;
-  font-size: clamp(12px, 2.8cqw, 14px);
+  font-size: clamp(0.75rem, 2.8cqw, 0.875rem);
 }
 .map .person {
   position: absolute;
@@ -377,7 +411,7 @@ article > .textBtn {
   min-width: 18px;
   aspect-ratio: 1;
   border-radius: 50%;
-  font-size: clamp(11px, 2.3cqw, 13px);
+  font-size: clamp(0.6875rem, 2.3cqw, 0.8125rem);
   line-height: 1;
   font-weight: 650;
   color: var(--ink);
@@ -401,6 +435,10 @@ article > .textBtn {
   color: var(--ink);
   background: var(--paper);
 }
+.person:not(.informed):not(.picked) .badge {
+  background: #e9e1d5;
+  border-style: dashed;
+}
 .picked .badge {
   color: var(--ink);
   background: var(--yellow);
@@ -418,7 +456,7 @@ dialog {
   color: inherit;
   border: 1px solid var(--rule);
   border-radius: 14px;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 dialog::backdrop {
   background: rgb(23 31 29 / 0.36);
@@ -436,7 +474,7 @@ article small {
 }
 article small {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 article :last-child {
   margin-bottom: 0;
@@ -473,7 +511,7 @@ article :last-child {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 40px;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .bench .row {
   display: flex;
@@ -529,6 +567,26 @@ article :last-child {
     border-color: var(--link);
   }
 }
+.primary:enabled:active {
+  background: #eb4b62;
+  transform: scale(0.985);
+}
+.secondary:enabled:active {
+  background: var(--yellow);
+  border-color: var(--link);
+  transform: scale(0.985);
+}
+.person[aria-disabled="false"]:active .portrait {
+  box-shadow: 0 0 0 3px var(--yellow);
+  transform: scale(0.95);
+}
+.textBtn:enabled:active,
+.help:active,
+.icon:active,
+.kofi:active {
+  color: var(--link);
+  opacity: 0.78;
+}
 @container (max-width:360px) {
   .map .tag {
     top: 97%;
@@ -549,13 +607,13 @@ article :last-child {
     padding: 17px;
   }
   .rumor .payoff {
-    font-size: 17px;
+    font-size: 1.0625rem;
   }
   .controls {
     padding: 18px 0;
   }
   .instruction {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   .layout {
     column-gap: 40px;
@@ -575,7 +633,7 @@ article :last-child {
   }
   .workbench h2,
   dialog h2 {
-    font-size: 20px;
+    font-size: 1.25rem;
   }
 }
 /* The board takes the free space between the rules and the action row.
@@ -587,12 +645,12 @@ article :last-child {
     min-height: 0;
   }
   .game {
-    height: 100vh;
-    height: 100dvh;
+    min-height: 100vh;
+    min-height: 100dvh;
     padding-block: max(4px, env(safe-area-inset-top))
       max(clamp(16px, 2.5dvh, 24px), env(safe-area-inset-bottom));
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
     grid-template-rows:
       auto auto auto minmax(280px, 1fr)
       auto auto auto;
@@ -607,13 +665,14 @@ article :last-child {
   }
   .game header {
     grid-area: head;
+    flex-wrap: wrap;
     gap: 12px;
     padding: 0;
     border: 0;
     margin-bottom: clamp(3px, 1dvh, 12px);
   }
   .game .logo {
-    font-size: clamp(29px, 8.75vw, 36px);
+    font-size: clamp(1.8125rem, 8.75vw, 2.25rem);
   }
   .game nav {
     gap: 0;
@@ -621,7 +680,7 @@ article :last-child {
   .game nav .kofi {
     display: inline-flex;
     padding-inline: 9px;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .game .help span,
   .game footer .kofi {
@@ -637,25 +696,25 @@ article :last-child {
     border-radius: 13px;
   }
   .game .rumor p {
-    font-size: clamp(17px, min(5.25vw, 2.4dvh), 23px);
+    font-size: clamp(1.0625rem, min(5.25vw, 2.4dvh), 1.4375rem);
     line-height: 1.18;
   }
   .game .rumor .payoff {
     margin-top: 5px;
-    font-size: 16px;
+    font-size: 1rem;
   }
   .game .eyebrow {
-    font-size: 10px;
-    margin-bottom: 6px;
+    font-size: 0.75rem;
+    margin-bottom: 4px;
   }
   .game .controls {
     padding: clamp(7px, 1.5dvh, 20px) 0;
   }
   .game h2 {
-    font-size: 20px;
+    font-size: 1.25rem;
   }
   .game .instruction {
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.35;
     margin-top: 4px;
   }
@@ -664,7 +723,7 @@ article :last-child {
     min-height: 2lh;
   }
   .game .rules div {
-    font-size: 13px;
+    font-size: 0.8125rem;
     margin-top: 5px;
   }
   .game .rules span {
@@ -692,7 +751,7 @@ article :last-child {
   }
   .game .map .tag {
     top: 99%;
-    font-size: clamp(12px, 3.5cqh, 14px);
+    font-size: clamp(0.75rem, 3.5cqh, 0.875rem);
   }
   .game .actions > .primary {
     grid-area: primary;
@@ -711,10 +770,13 @@ article :last-child {
   .game .actions .primary,
   .game footer button {
     min-height: 44px;
-    padding: 0 12px;
-    font-size: 14px;
+    min-width: 0;
+    padding: 4px 12px;
+    font-size: 0.875rem;
+    text-align: center;
   }
-  .game:has(.actions small[role]) .instruction {
+  .game:has(.actions [role="status"]) .instruction,
+  .game:has(.actions .solutionBtn) .instruction {
     display: none;
   }
   .game .actions .primary {
@@ -723,11 +785,21 @@ article :last-child {
   .game .actions small {
     grid-area: storage;
     margin: 0;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
-  .game .actions small[role] {
+  .game .actions small[role],
+  .game .actions .skipNotice,
+  .game .actions .solutionBtn {
     grid-area: hint;
-    margin-top: 4px;
+    margin-top: 2px;
+    margin-bottom: 0;
+  }
+  .game .actions .skipNotice {
+    font-size: 0.8125rem;
+  }
+  .game .actions .solutionBtn {
+    justify-self: start;
+    font-size: 0.8125rem;
   }
 }
 
@@ -746,26 +818,26 @@ article :last-child {
     padding: 9px 12px 7px;
   }
   .game .rumor p {
-    font-size: 17px;
+    font-size: 1.0625rem;
     line-height: 1.13;
   }
   .game .rumor .payoff {
-    font-size: 14px;
+    font-size: 0.875rem;
     margin-top: 3px;
   }
   .game .controls {
     padding: 6px 0;
   }
   .game h2 {
-    font-size: 18px;
+    font-size: 1.125rem;
   }
   .game .instruction {
-    font-size: 13px;
+    font-size: 0.8125rem;
     margin-top: 2px;
     line-height: 1.25;
   }
   .game .rules div {
-    font-size: 12px;
+    font-size: 0.75rem;
     margin-top: 3px;
   }
   .game .rules span {
@@ -782,12 +854,23 @@ article :last-child {
   .game .actions > .primary {
     margin-top: 7px;
   }
+  .game:has(.actions .solutionBtn) {
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+  }
+  .game:has(.actions .solutionBtn) .controls {
+    padding: 2px 0;
+  }
+  .game:has(.actions .solutionBtn) .actions .solutionBtn,
+  .game:has(.actions .solutionBtn) .actions > .primary,
+  .game:has(.actions .solutionBtn) footer button {
+    margin-top: 0;
+  }
 }
 @media (max-width: 365px) {
   .game .actions .primary,
   .game footer button {
     padding-inline: 8px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     gap: 5px;
   }
 }
@@ -802,8 +885,11 @@ article :last-child {
     margin-right: clamp(8px, 2vw, 16px);
     min-height: 280px;
   }
+  .game header {
+    flex-wrap: nowrap;
+  }
   .game .logo {
-    font-size: 27px;
+    font-size: 1.6875rem;
   }
   .game .rumor {
     align-self: center;
@@ -815,7 +901,7 @@ article :last-child {
   .game .actions .primary {
     margin-top: 0;
     padding-inline: 8px;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .game .actions > .primary {
     margin-top: 0;
@@ -831,19 +917,28 @@ article :last-child {
     background: var(--yellow);
     border-radius: 50%;
   }
+  .game .storyButton.hasPayoff {
+    box-shadow: 0 0 0 2px var(--link);
+  }
   .game .rumor {
     display: none;
+  }
+  .game .payoffInline {
+    display: block;
+    margin-top: 4px;
+    color: #584638;
+    font: italic 450 0.9375rem/1.3 var(--serif);
   }
   .game header {
     gap: 7px;
   }
   .game .logo {
-    font-size: 26px;
+    font-size: 1.625rem;
   }
 }
-@media (orientation: landscape) and (max-width: 630px) and (max-height: 540px) {
+@media (orientation: landscape) and (max-width: 680px) and (max-height: 540px) {
   .game .logo {
-    font-size: 23px;
+    font-size: 1.4375rem;
   }
   .game nav .kofi span,
   .game footer svg {
@@ -851,7 +946,7 @@ article :last-child {
   }
   .game .actions .primary,
   .game footer button {
-    font-size: 12px;
+    font-size: 0.75rem;
     padding-inline: 6px;
   }
 }
@@ -861,6 +956,11 @@ article :last-child {
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+  .primary:enabled:active,
+  .secondary:enabled:active,
+  .person[aria-disabled="false"]:active .portrait {
+    transform: none;
   }
   .travel {
     display: none;

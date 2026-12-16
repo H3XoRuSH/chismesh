@@ -8,24 +8,28 @@ export function rules(b: Board) {
     items.push({
       Icon: LockKeyhole,
       text: nameOf(b, b.keeper) + " hears but never tells.",
+      roleLabel: "Keeper",
       id: b.keeper,
     });
   if (b.slow !== undefined)
     items.push({
       Icon: Hourglass,
       text: nameOf(b, b.slow) + " waits an extra round to tell.",
+      roleLabel: "Waits an extra round to tell",
       id: b.slow,
     });
   if (b.secret !== undefined)
     items.push({
       Icon: EyeOff,
       text: "Keep it from " + nameOf(b, b.secret) + "! Reach everyone else.",
+      roleLabel: "Keep it a secret from them",
       id: b.secret,
     });
   if (b.edges.some((e) => e[2]))
     items.push({
       Icon: ArrowRight,
       text: "Follow arrows on one-way links.",
+      roleLabel: "",
       id: -1,
     });
   return items;
@@ -156,7 +160,7 @@ export function MapView({
             aria-disabled={locked || banned}
             aria-label={[
               title,
-              role?.text,
+              role?.roleLabel,
               banned && !heard && done ? "Secret kept" : state,
               tells,
             ]

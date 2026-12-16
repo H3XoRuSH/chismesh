@@ -66,7 +66,7 @@ function Tutorial() {
         Pick two neighbors and tap <b>Spread the chismis</b>. Reach everyone
         within three rounds. Try as many different pairs as you like.
       </p>
-      <div className="demo">
+      <div className="demo" aria-hidden="true">
         {["A", "B", "C", "D", "E", "F", "G"].map((c, i) => (
           <span key={c} className={Math.min(i, 6 - i) <= step ? "on" : ""}>
             {c}
@@ -101,8 +101,11 @@ function Tutorial() {
 
 export default function Game() {
   const [session, setSession] = useState<Session>();
+  const [skipped, setSkipped] = useState<Session>();
+  const [sound, setSound] = useState(true);
   const [temporary, setTemporary] = useState(false);
   const [revision, setRevision] = useState(0);
+  const audio = useRef<AudioContext | null>(null);
 
   function save(value: Session) {
     setSession(value);
@@ -111,90 +114,6 @@ export default function Game() {
     } catch {
       setTemporary(true);
     }
-  }
-
-  useEffect(() => {
-    let saved: Session | undefined;
-    try {
-      saved = restorePuzzle(localStorage.getItem(saveKey));
-    } catch {
-      setTemporary(true);
-    }
-    if (saved) setSession(saved);
-    else save(nextPuzzle());
-
-    function sync(event: StorageEvent) {
-      if (event.key !== saveKey) return;
-      const current = restorePuzzle(event.newValue);
-      if (current) {
-        setSession(current);
-        setRevision((v) => v + 1);
-      }
-    }
-    window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
-  }, []);
-
-  if (!session)
-    return (
-      <main className="loading">
-        <Logo />
-        <p role="status">Loading the chismis…</p>
-      </main>
-    );
-  return (
-    <Puzzle
-      key={session.progress.number + "-" + revision}
-      session={session}
-      save={save}
-      temporary={temporary}
-    />
-  );
-}
-
-function Puzzle({
-  session,
-  save,
-  temporary,
-}: {
-  session: Session;
-  save: (state: Session) => void;
-  temporary: boolean;
-}) {
-  const { progress, board: b } = session;
-  const { attempts, chosen, editing } = progress;
-  const story = storyFor(progress);
-  const [playing, setPlaying] = useState(false);
-  const phase = playing ? "play" : editing ? "edit" : "result";
-  const [round, setRound] = useState(0);
-  const [solution, setSolution] = useState<Pair>();
-  const [sound, setSound] = useState(true);
-  const [hint, setHint] = useState("");
-  const [modal, setModal] = useState<"help" | "rumor">("help");
-  const dialog = useRef<HTMLDialogElement>(null);
-  const layout = useRef<HTMLDivElement>(null);
-  const audio = useRef<AudioContext | null>(null);
-  const locked = phase !== "edit";
-  const last = attempts.at(-1);
-  const picks = solution || (locked ? last || [] : chosen);
-  const result = locked && picks.length ? simulate(b, picks) : undefined;
-  const turns = result?.turns ?? 0;
-  const finished = phase === "result" && !solution && result?.won;
-  const duplicate =
-    chosen.length === 2 && attempts.some((p) => samePair(p, chosen as Pair));
-  const target = goal(b);
-  useEffect(() => {
-    try {
-      setSound(localStorage.getItem("chismis-sound") !== "off");
-    } catch {}
-    return () => {
-      void audio.current?.close();
-    };
-  }, []);
-
-  function next() {
-    save(nextPuzzle(session));
-    window.scrollTo(0, 0);
   }
 
   function enableAudio() {
@@ -206,6 +125,7 @@ function Puzzle({
       /* Audio is optional. */
     }
   }
+
   function tone(pitch: number) {
     const ctx = audio.current;
     if (!ctx) return;
@@ -221,6 +141,121 @@ function Puzzle({
     osc.start();
     osc.stop(t + 0.2);
   }
+
+  useEffect(() => {
+    try {
+      setSound(localStorage.getItem("chismis-sound") !== "off");
+    } catch {}
+    let saved: Session | undefined;
+    try {
+      saved = restorePuzzle(localStorage.getItem(saveKey));
+    } catch {
+      setTemporary(true);
+    }
+    if (saved) setSession(saved);
+    else save(nextPuzzle());
+
+    function sync(event: StorageEvent) {
+      if (event.key !== saveKey) return;
+      const current = restorePuzzle(event.newValue);
+      if (current) {
+        setSession(current);
+        setSkipped(undefined);
+        setRevision((v) => v + 1);
+      }
+    }
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      void audio.current?.close();
+    };
+  }, []);
+
+  if (!session)
+    return (
+      <main className="loading">
+        <Logo />
+        <p role="status">Loading the chismis…</p>
+        <noscript>
+          <p>ChisMesh needs JavaScript to play.</p>
+        </noscript>
+      </main>
+    );
+  return (
+    <Puzzle
+      key={session.progress.number + "-" + revision}
+      session={session}
+      save={save}
+      skipped={skipped}
+      setSkipped={setSkipped}
+      sound={sound}
+      setSound={setSound}
+      enableAudio={enableAudio}
+      tone={tone}
+      temporary={temporary}
+    />
+  );
+}
+
+function Puzzle({
+  session,
+  save,
+  skipped,
+  setSkipped,
+  sound,
+  setSound,
+  enableAudio,
+  tone,
+  temporary,
+}: {
+  session: Session;
+  save: (state: Session) => void;
+  skipped?: Session;
+  setSkipped: (state?: Session) => void;
+  sound: boolean;
+  setSound: (on: boolean) => void;
+  enableAudio: () => void;
+  tone: (pitch: number) => void;
+  temporary: boolean;
+}) {
+  const { progress, board: b } = session;
+  const { attempts, chosen, editing } = progress;
+  const story = storyFor(progress);
+  const [playing, setPlaying] = useState(false);
+  const phase = playing ? "play" : editing ? "edit" : "result";
+  const [round, setRound] = useState(0);
+  const [solution, setSolution] = useState<Pair>();
+  const [hint, setHint] = useState("");
+  const [modal, setModal] = useState<"help" | "rumor">("help");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const layout = useRef<HTMLDivElement>(null);
+  const locked = phase !== "edit";
+  const last = attempts.at(-1);
+  const picks = solution || (locked ? last || [] : chosen);
+  const result = locked && picks.length ? simulate(b, picks) : undefined;
+  const turns = result?.turns ?? 0;
+  const finished = phase === "result" && !solution && result?.won;
+  const duplicate =
+    chosen.length === 2 && attempts.some((p) => samePair(p, chosen as Pair));
+  const target = goal(b);
+
+  function next() {
+    setSkipped(
+      !finished && (attempts.length > 0 || chosen.length > 0)
+        ? session
+        : undefined,
+    );
+    save(nextPuzzle(session));
+    window.scrollTo(0, 0);
+  }
+
+  function undoSkip() {
+    if (!skipped) return;
+    const previous = skipped;
+    setSkipped(undefined);
+    save(previous);
+  }
+
   const playTone = useEffectEvent((pitch: number) => {
     if (sound) tone(pitch);
   });
@@ -281,6 +316,7 @@ function Puzzle({
       tone(remove ? 270 : chosen.length ? 610 : 470);
     }
     setHint("");
+    setSkipped(undefined);
     save({
       board: b,
       progress: {
@@ -339,8 +375,8 @@ function Puzzle({
         <nav>
           <KoFiLink />
           <button
-            className="icon storyButton"
-            aria-label="Read the chismis"
+            className={"icon storyButton" + (finished ? " hasPayoff" : "")}
+            aria-label={finished ? "Read the chismis payoff" : "Read the chismis"}
             onClick={() => open("rumor")}
           >
             <MessageCircleMore />
@@ -403,6 +439,11 @@ function Puzzle({
                     ? "Spread the news in 3 rounds, one friendship per round."
                     : "Reach everyone in three rounds. News travels one friendship per round.")}
             </p>
+            {finished && (
+              <p className="payoffInline" lang="fil">
+                {story[1]}
+              </p>
+            )}
           </div>
           {!finished && (
             <div className="rules">
@@ -418,11 +459,18 @@ function Puzzle({
           )}
         </section>
         <section className="actions">
-          {!locked && (hint || duplicate) && (
+          {!locked && (hint || duplicate) ? (
             <small role="status">
               {hint || "Already tried. Swap one of your picks."}
             </small>
-          )}
+          ) : !locked && skipped ? (
+            <div className="skipNotice" role="status">
+              <span>Puzzle skipped.</span>
+              <button type="button" className="textBtn" onClick={undoSkip}>
+                Undo
+              </button>
+            </div>
+          ) : null}
           {playing ? (
             <button className="primary" onClick={() => setPlaying(false)}>
               Skip animation
@@ -444,15 +492,26 @@ function Puzzle({
               Next puzzle <ArrowRight size={16} />
             </button>
           ) : (
-            <button
-              className="primary"
-              onClick={() => {
-                save({ board: b, progress: { ...progress, editing: true } });
-                setHint("Tap a starter to change your pick.");
-              }}
-            >
-              Try again
-            </button>
+            <>
+              <button
+                className="primary"
+                onClick={() => {
+                  save({ board: b, progress: { ...progress, editing: true } });
+                  setHint("Tap a starter to change your pick.");
+                }}
+              >
+                Try again
+              </button>
+              {attempts.length >= 2 && (
+                <button
+                  type="button"
+                  className="textBtn solutionBtn"
+                  onClick={() => setSolution(solve(b).wins[0])}
+                >
+                  Peek at a solution
+                </button>
+              )}
+            </>
           )}
           {temporary && (
             <small>
