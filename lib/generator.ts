@@ -1,6 +1,17 @@
-import { ids, names, solve, friends, type Board, type Edge } from "./game.ts";
+import {
+  ids,
+  names,
+  solve,
+  friends,
+  canStart,
+  samePair,
+  type Board,
+  type Edge,
+} from "./game.ts";
+import { bridgeCount, coverage, relevantArrows } from "./quality.ts";
 
-export const modes = [
+const twists = ["Latecomer", "Skeptic", "Mag-BFF"] as const;
+export const legacyModes = [
   "Classic",
   "Keeper",
   "Slow",
@@ -8,7 +19,17 @@ export const modes = [
   "Mixed",
   "Surprise",
 ] as const;
+export const modes = [...legacyModes, ...twists] as const;
 export type Mode = (typeof modes)[number];
+export const expertModes = [
+  "Keeper",
+  "Slow",
+  "One-way",
+  "Surprise",
+  ...twists,
+] as const;
+export type Difficulty = "Normal" | "Expert";
+type GeneratorVersion = Difficulty | "Legacy";
 
 function randomSource(seed: number) {
   let state = seed >>> 0;
@@ -16,6 +37,13 @@ function randomSource(seed: number) {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0;
     return state / 4294967296;
   };
+}
+
+function mixSeed(seed: number) {
+  let x = seed >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b);
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
+  return (x ^ (x >>> 16)) >>> 0;
 }
 
 // Different degree sequences guarantee different undirected graphs even after relabeling.
@@ -39,28 +67,145 @@ export function connected(b: Board) {
   return seen.size === b.cast.length;
 }
 
-export function evaluate(b: Board) {
+function forcedStart(b: Board) {
+  const incoming = ids.map(() => 0);
+  for (const [a, c, one] of b.edges) {
+    if (a !== b.keeper && a !== b.secret && a !== b.latecomer) incoming[c]++;
+    if (!one && c !== b.keeper && c !== b.secret && c !== b.latecomer)
+      incoming[a]++;
+  }
+  return incoming.some(
+    (n, i) => i !== b.secret && n < (i === b.skeptic ? 2 : 1),
+  );
+}
+
+// A rule must affect a legal pair even when all the other rules still apply.
+function relevantRules(b: Board, { wins }: ReturnType<typeof solve>) {
+  function changes(relaxed: Board) {
+    const alternatives = solve(relaxed).wins.filter((pair) =>
+      pair.every((i) => canStart(b, i)),
+    );
+    return (
+      alternatives.length !== wins.length ||
+      alternatives.some((pair) => !wins.some((w) => samePair(w, pair)))
+    );
+  }
+  for (const role of [
+    "slow",
+    "keeper",
+    "secret",
+    "latecomer",
+    "skeptic",
+    "bff",
+  ] as const)
+    if (b[role] !== undefined && !changes({ ...b, [role]: undefined }))
+      return false;
+  return (
+    !b.edges.some((e) => e[2]) ||
+    changes({ ...b, edges: b.edges.map(([a, c]) => [a, c]) })
+  );
+}
+
+export function evaluate(
+  b: Board,
+  difficulty: GeneratorVersion = "Normal",
+  maxWins = 3,
+) {
   if (!connected(b)) return "Disconnected map";
-  const { wins, close, singles } = solve(b);
+  const legacy = difficulty === "Legacy";
+  const expert = difficulty === "Expert";
+  if (
+    expert &&
+    ((b.skeptic === undefined && b.latecomer === undefined && !b.bff) ||
+      (b.keeper === undefined &&
+        b.slow === undefined &&
+        b.secret === undefined &&
+        !b.edges.some((e) => e[2])))
+  )
+    return "Expert needs a new role and a second rule";
+  if (!legacy && forcedStart(b)) return "A neighbor lacks incoming sources";
+  const stats = solve(b);
+  const { wins, near, traps, close, singles } = stats;
   if (singles.length) return "One starter can solve it";
-  if (!wins.length || wins.length > 3) return "Expected 1 to 3 winning pairs";
-  if (!close) return "No one-pick rescue";
-  const degree = ids.map((i) => (i === b.keeper ? 0 : friends(b, i).length));
+  const limit = Math.min(maxWins, expert ? 1 : legacy ? 3 : 2);
+  if (!wins.length || wins.length > limit)
+    return limit === 1
+      ? "Expected one winning pair"
+      : "Expected 1 to " + limit + " winning pairs";
+  const trapClose =
+    !legacy &&
+    traps.some((p) => wins.some((w) => w.some((i) => p.includes(i))));
+  if (!close && !trapClose) return "No one-pick rescue";
+  if (!legacy && b.keeper !== undefined && wins.some((p) => p.includes(b.keeper!)))
+    return "Keeper cannot win as a starter";
+  const degree = ids.map((i) =>
+    i === b.keeper || (!legacy && !canStart(b, i)) ? 0 : friends(b, i).length,
+  );
   const top = degree.toSorted((a, c) => c - a);
   if (wins.some(([a, c]) => degree[a] + degree[c] === top[0] + top[1]))
     return "Top two hubs win";
+  if (legacy) return "";
+  if (b.bff && wins.some((pair) => samePair(pair, b.bff!)))
+    return "Starting both friends bypasses the timing puzzle";
+  const decoys = [...near, ...traps].filter((pair) =>
+    wins.every((w) => w.every((i) => !pair.includes(i))),
+  );
+  if (!decoys.length) return "No independent near miss";
+  if (
+    expert &&
+    !decoys.some(([a, c]) => degree[a] + degree[c] >= top[1] + top[2])
+  )
+    return "No strong independent decoy";
+  if (!relevantRules(b, stats)) return "A rule does not change the solution";
   return "";
 }
+
+function qualityPenalty(b: Board, difficulty: Difficulty, mode: Mode) {
+  const expert = difficulty === "Expert";
+  const { wins } = solve(b);
+  const cov = coverage(b, wins);
+  const bridges = bridgeCount(b);
+  const arrows = b.edges.filter((e) => e[2]).length;
+  const relArrows = arrows ? relevantArrows(b, wins) : 0;
+  let penalty = 0;
+  if (cov.forced) penalty += 10;
+  if (expert) {
+    if (cov.bottleneck) penalty += 5;
+    if (cov.greedy) penalty += 5;
+    if (bridges > 5) penalty += 2;
+    if (arrows >= 2 && relArrows < 2) penalty += 3;
+  } else {
+    if (mode !== "Classic" && mode !== "Keeper" && cov.bottleneck) penalty += 4;
+    if (cov.greedy) penalty += 2;
+    if (bridges > (mode === "Classic" ? 8 : 6)) penalty += 2;
+    if (arrows >= 2 && relArrows < 2) penalty += 3;
+  }
+  return penalty;
+}
+
+type GenerationOptions = {
+  difficulty?: GeneratorVersion;
+  rosterSize?: number;
+  maxWins?: number;
+  avoid?: string[];
+};
 
 export function generate(
   seed: number,
   mode: Mode,
-  maxWins = 3,
-  avoid: string[] = [],
-  rosterSize = names.length,
+  options: GenerationOptions = {},
 ): Board {
-  const random = randomSource(seed);
-  function shuffle<T>(items: T[]) {
+  const {
+    maxWins = 3,
+    avoid = [],
+    rosterSize = names.length,
+    difficulty = "Normal",
+  } = options;
+  if (difficulty === "Expert" && !expertModes.some((m) => m === mode))
+    throw Error("Unsupported Expert rule: " + mode);
+  const legacy = difficulty === "Legacy";
+  const random = randomSource(legacy ? seed : mixSeed(seed));
+  function shuffle<T>(items: readonly T[]) {
     const result = items.slice();
     for (let i = result.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
@@ -69,7 +214,32 @@ export function generate(
     return result;
   }
 
-  for (let trial = 0; trial < 5000; trial++) {
+  const expert = difficulty === "Expert";
+  const newRule = twists.find((t) => t === mode);
+  // Choose Expert rule pairing once so rejection rates do not skew which pairs appear.
+  const base =
+    !legacy && expert && newRule
+      ? shuffle(["Keeper", "Slow", "One-way"])[0]
+      : mode;
+  const twist = !legacy
+    ? (newRule ?? (expert ? shuffle(twists)[0] : undefined))
+    : undefined;
+  const maxTrials = legacy ? 5000 : 10000;
+  const strictBudget = expert ? 600 : 400;
+  let best: Board | undefined;
+  let bestPenalty = Infinity;
+
+  function finish(board: Board) {
+    // Draw after validation so expanding the roster never changes a seed's links or roles.
+    if (rosterSize > ids.length) {
+      const roster = shuffle(Array.from({ length: rosterSize }, (_, i) => i));
+      board.cast = board.cast.map((i) => roster[i]);
+    }
+    return board;
+  }
+
+  for (let trial = 0; trial < maxTrials; trial++) {
+    if (!legacy && best && trial >= strictBudget) return finish(best);
     // One diagonal at most per cell, and only adjacent grid points.
     const candidates: Edge[] = [];
     for (const i of ids) {
@@ -93,33 +263,74 @@ export function generate(
         tree.push(e);
       }
     }
-    const edges = shuffle(
-      tree.concat(extra.slice(0, 1 + Math.floor(random() * 4))),
-    );
+    const extraCount = legacy
+      ? 1 + Math.floor(random() * 4)
+      : mode === "Classic" || (mode === "Keeper" && !expert)
+        ? 2 + Math.floor(random() * 5)
+        : expert && (twist === "Latecomer" || mode === "Surprise")
+          ? 4 + Math.floor(random() * 6)
+          : 3 + Math.floor(random() * 6);
+    const edges = shuffle(tree.concat(extra.slice(0, extraCount)));
     const b: Board = { edges, cast: shuffle(ids) };
     if (avoid.includes(signature(b))) continue;
-    const interior = shuffle(ids.filter((i) => friends(b, i).length >= 2));
-    if (mode === "Keeper" || mode === "Mixed") b.keeper = interior.pop();
-    if (mode === "Slow" || mode === "Mixed") b.slow = interior.pop();
+    const deg = ids.map((i) => friends(b, i).length);
+    const interior = shuffle(ids.filter((i) => deg[i] >= 2));
+    if (base === "Keeper" || base === "Mixed") {
+      if (legacy) b.keeper = interior.pop();
+      else {
+        const safe = interior.filter(
+          (i) => !friends(b, i).some((j) => deg[j] === 1),
+        );
+        const picked = safe.length ? safe[0] : interior[interior.length - 1];
+        b.keeper = picked;
+        const pos = interior.indexOf(picked);
+        if (pos >= 0) interior.splice(pos, 1);
+      }
+    }
+    if (base === "Slow" || base === "Mixed") b.slow = interior.pop();
     if (mode === "Surprise") {
-      b.secret = shuffle(ids.filter((i) => friends(b, i).length === 1))[0];
+      b.secret = shuffle(ids.filter((i) => deg[i] === 1))[0];
       if (b.secret === undefined) continue;
     }
-    if (mode === "One-way" || mode === "Mixed") {
-      const count = mode === "Mixed" ? 2 : 4;
-      for (let k = 0; k < count; k++) {
-        const [a, c] = edges[k];
-        edges[k] = random() < 0.5 ? [a, c, 1] : [c, a, 1];
+    if (base === "One-way" || base === "Mixed") {
+      const count = base === "Mixed" ? 2 : legacy ? 4 : 3;
+      if (legacy) {
+        for (let k = 0; k < count; k++) {
+          const [a, c] = edges[k];
+          edges[k] = random() < 0.5 ? [a, c, 1] : [c, a, 1];
+        }
+      } else {
+        let placed = 0;
+        for (let k = 0; k < edges.length && placed < count; k++) {
+          const [a, c] = edges[k];
+          if (deg[a] >= 2 && deg[c] >= 2) {
+            edges[k] = random() < 0.5 ? [a, c, 1] : [c, a, 1];
+            placed++;
+          }
+        }
+        if (placed < count) continue;
       }
     }
-    if (!evaluate(b) && (maxWins === 3 || solve(b).wins.length <= maxWins)) {
-      // Draw after validation so expanding the roster never changes a seed's links or roles.
-      if (rosterSize > ids.length) {
-        const roster = shuffle(Array.from({ length: rosterSize }, (_, i) => i));
-        b.cast = b.cast.map((i) => roster[i]);
+    if (twist) {
+      const free = shuffle(
+        ids.filter((i) => i !== b.keeper && i !== b.slow && i !== b.secret),
+      );
+      const freeInterior = free.filter((i) => deg[i] >= 2);
+      if (twist === "Latecomer")
+        b.latecomer = freeInterior.length ? freeInterior[0] : free[0];
+      if (twist === "Skeptic") b.skeptic = interior[0];
+      if (twist === "Mag-BFF") b.bff = [free[0], free[1]];
+    }
+    if (!evaluate(b, difficulty, maxWins)) {
+      if (legacy) return finish(b);
+      const penalty = qualityPenalty(b, difficulty, mode);
+      if (penalty === 0) return finish(b);
+      if (penalty < bestPenalty) {
+        bestPenalty = penalty;
+        best = b;
       }
-      return b;
     }
   }
+  if (best) return finish(best);
   throw Error("No qualifying board for " + seed + " / " + mode);
 }

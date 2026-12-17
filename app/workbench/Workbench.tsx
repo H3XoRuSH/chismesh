@@ -2,7 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { MapView, rules } from "../Board";
-import { evaluate, generate, modes, type Mode } from "../../lib/generator";
+import {
+  evaluate,
+  generate,
+  modes,
+  expertModes,
+  type Difficulty,
+  type Mode,
+} from "../../lib/generator";
 import {
   goal,
   nameOf,
@@ -45,7 +52,9 @@ function toggleEdge(b: Board, a: number, c: number) {
 export default function Workbench() {
   const [mode, setMode] = useState<Mode>("Classic");
   const [seed, setSeed] = useState(1);
-  const [max, setMax] = useState(3);
+  const [max, setMax] = useState(2);
+  const [difficulty, setDifficulty] = useState<Difficulty>("Normal");
+  const choices = difficulty === "Expert" ? expertModes : modes;
   const [board, setBoard] = useState<Board>(() => generate(1, "Classic"));
   const [picks, setPicks] = useState<number[]>([]);
   const [edit, setEdit] = useState(false);
@@ -53,7 +62,10 @@ export default function Workbench() {
   const [hint, setHint] = useState("");
   const [round, setRound] = useState(3);
   const { wins, near } = useMemo(() => solve(board), [board]);
-  const issue = useMemo(() => evaluate(board), [board]);
+  const issue = useMemo(
+    () => evaluate(board, difficulty, max),
+    [board, difficulty, max],
+  );
   const result = picks.length === 2 ? simulate(board, picks) : undefined;
   function reset(b: Board) {
     setPicks([]);
@@ -79,7 +91,7 @@ export default function Workbench() {
   }
   function reroll(value: number) {
     try {
-      reset(generate(value, mode, max));
+      reset(generate(value, mode, { maxWins: max, difficulty }));
       setSeed(value);
     } catch {
       setHint("Try another seed or a higher win limit.");
@@ -107,6 +119,7 @@ export default function Workbench() {
               picks={picks}
               choose={choose}
               locked={false}
+              editLinks={edit}
               result={result}
               round={Math.min(round, result?.turns ?? 3)}
             />
@@ -160,6 +173,8 @@ export default function Workbench() {
                 /{goal(board)} heard it
               </b>
               {result.leaked && <b>Secret leaked</b>}
+              {result.early && <b>Latecomer heard too early</b>}
+              {result.apart && <b>Mag-BFF out of sync</b>}
             </div>
           )}
         </div>
@@ -175,7 +190,8 @@ export default function Workbench() {
                 }
                 setSeed(current.progress.seed);
                 setMode(current.progress.mode);
-                setMax(3);
+                setDifficulty(current.progress.difficulty ?? "Normal");
+                setMax(current.progress.difficulty === "Expert" ? 1 : 2);
                 reset(current.board);
               } catch {
                 setHint("Browser storage unavailable.");
@@ -186,11 +202,25 @@ export default function Workbench() {
           </button>
           <div className="row">
             <select
+              aria-label="Difficulty"
+              value={difficulty}
+              onChange={(e) => {
+                const level = e.target.value as Difficulty;
+                setDifficulty(level);
+                setMax(level === "Expert" ? 1 : 2);
+                if (level === "Expert" && !expertModes.some((m) => m === mode))
+                  setMode("Keeper");
+              }}
+            >
+              <option>Normal</option>
+              <option>Expert</option>
+            </select>
+            <select
               aria-label="Mode"
               value={mode}
               onChange={(e) => setMode(e.target.value as Mode)}
             >
-              {modes.map((m) => (
+              {choices.map((m) => (
                 <option key={m}>{m}</option>
               ))}
             </select>
@@ -204,8 +234,12 @@ export default function Workbench() {
             </label>
             <label>
               Max wins{" "}
-              <select value={max} onChange={(e) => setMax(+e.target.value)}>
-                {[1, 2, 3].map((i) => (
+              <select
+                disabled={difficulty === "Expert"}
+                value={max}
+                onChange={(e) => setMax(+e.target.value)}
+              >
+                {[1, 2].map((i) => (
                   <option key={i}>{i}</option>
                 ))}
               </select>

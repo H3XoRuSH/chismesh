@@ -486,6 +486,73 @@ article :last-child {
   top: 18px;
   right: 16px;
 }
+.settings h3,
+.soundSwitch {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.soundSwitch {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 60px;
+  margin-top: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.soundSwitch span {
+  margin-left: auto;
+  width: 44px;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--rule);
+  border: 1px solid var(--muted);
+}
+.soundSwitch span::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.soundSwitch[aria-checked="true"] span {
+  background: var(--coral);
+  border-color: var(--ink);
+}
+.soundSwitch[aria-checked="true"] span::before {
+  margin-left: auto;
+}
+.settings h3 {
+  margin: 18px 0 10px;
+}
+.difficulty {
+  display: flex;
+  background: var(--rule);
+  border-radius: 10px;
+  padding: 4px;
+}
+.difficulty button {
+  flex: 1;
+  min-height: 44px;
+  font-size: 0.875rem;
+  font-weight: 550;
+  color: var(--muted);
+  border-radius: 7px;
+}
+.difficulty button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #29233124;
+}
+.difficulty button:last-child[aria-pressed="true"] {
+  background: #decaff;
+}
+.settings p {
+  margin: 12px 0 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
 .demo {
   display: flex;
   justify-content: space-between;
@@ -869,6 +936,9 @@ article :last-child {
   }
 }
 @media (max-width: 365px) {
+  .game nav .kofi span {
+    display: none;
+  }
   .game .actions .primary,
   .game footer button {
     padding-inline: 8px;

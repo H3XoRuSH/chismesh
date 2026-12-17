@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { saveKey, restorePuzzle } from "../lib/session.ts";
-import { solve, simulate, ids, nameOf, friends } from "../lib/game.ts";
+import {
+  solve,
+  simulate,
+  ids,
+  nameOf,
+  friends,
+  canStart,
+} from "../lib/game.ts";
 import { portraitPosition, tile } from "../lib/portraits.ts";
 
 const browser = await chromium.launch({
@@ -95,12 +102,14 @@ try {
     const labels = ids.map((i) => nameOf(board, i));
     assert.equal(new Set(labels).size, 16);
     assert.deepEqual(await p.locator(".person .tag").allTextContents(), labels);
-    const faces = await p.locator(".person .face image").evaluateAll((images) =>
-      images.map((img) => [
-        img.getAttribute("href"),
-        img.parentElement.getAttribute("viewBox"),
-      ]),
-    );
+    const faces = await p
+      .locator(".person .face image")
+      .evaluateAll((images) =>
+        images.map((img) => [
+          img.getAttribute("href"),
+          img.parentElement.getAttribute("viewBox"),
+        ]),
+      );
     assert.deepEqual(
       faces,
       board.cast.map((id) => {
@@ -116,7 +125,7 @@ try {
       [saveKey, clean],
     );
   const wins = solve(board).wins;
-  const eligible = ids.filter((i) => i !== board.secret);
+  const eligible = ids.filter((i) => canStart(board, i));
   const losses = eligible.flatMap((i) =>
     eligible
       .filter((j) => i < j && !simulate(board, [i, j]).won)
@@ -151,6 +160,10 @@ try {
     Promise.all([...document.images].map((i) => i.decode())),
   );
   await button("How to play").click();
+  assert.doesNotMatch(
+    await p.getByRole("dialog").innerText(),
+    /Latecomer|Skeptic|Mag-BFF/,
+  );
   await button("Play round 1").click();
   await p.keyboard.press("Escape");
   await person(eligible[1]).press("Enter");
@@ -158,6 +171,41 @@ try {
   await person(eligible[1]).waitFor();
   assert.equal(await person(eligible[1]).getAttribute("aria-pressed"), "true");
   await checkCast(board);
+  const normalSave = await saveData();
+  const settings = p.getByRole("dialog", { name: "Settings" });
+  const sound = settings.getByRole("switch", { name: "Sound" });
+  assert.ok(await button("Expert").isHidden());
+  await button("Settings").click();
+  assert.equal(await sound.getAttribute("aria-checked"), "true");
+  await sound.click();
+  assert.equal(await sound.getAttribute("aria-checked"), "false");
+  await button("Expert").click();
+  await p
+    .locator('.difficulty [aria-pressed="true"]', { hasText: "Expert" })
+    .waitFor();
+  await p.keyboard.press("Escape");
+  await settings.waitFor({ state: "hidden" });
+  assert.equal(
+    await button("Settings").evaluate((el) => document.activeElement === el),
+    true,
+  );
+  const expert = restorePuzzle(await saveData()).board;
+  assert.equal(solve(expert).wins.length, 1);
+  assert.equal(await p.locator(".rules div").count(), 2);
+  await person(ids.find((i) => canStart(expert, i))).click();
+  const expertSave = await saveData();
+  await p.reload();
+  await button("Settings").click();
+  assert.equal(await sound.getAttribute("aria-checked"), "false");
+  await sound.click();
+  assert.equal(await sound.getAttribute("aria-checked"), "true");
+  assert.equal(await button("Expert").getAttribute("aria-pressed"), "true");
+  await button("Normal").click();
+  assert.equal(await saveData(), normalSave);
+  await button("Expert").click();
+  assert.equal(await saveData(), expertSave);
+  await button("Normal").click();
+  await button("Close").click();
   await pick(losses[0]);
   await action().click();
   await button("Try again").waitFor();
@@ -305,9 +353,17 @@ try {
     await checkCast(session.board);
     assert.equal(
       await p.locator(".rules div").count(),
-      { Classic: 0, Keeper: 1, Slow: 1, "One-way": 1, Mixed: 3, Surprise: 1 }[
-        session.progress.mode
-      ],
+      {
+        Classic: 0,
+        Keeper: 1,
+        Slow: 1,
+        "One-way": 1,
+        Mixed: 3,
+        Surprise: 1,
+        Latecomer: 1,
+        Skeptic: 1,
+        "Mag-BFF": 1,
+      }[session.progress.mode],
     );
     assert.equal(await p.locator(".picked").count(), 0);
     assert.ok(
@@ -323,6 +379,48 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+  }
+  for (const mode of ["Latecomer", "Skeptic", "Mag-BFF"]) {
+    const data = JSON.stringify({ ...JSON.parse(clean), mode, seed: 11 });
+    const { board: b } = restorePuzzle(data);
+    await p.evaluate(
+      ([key, newValue]) => {
+        localStorage.setItem(key, newValue);
+        window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
+      },
+      [saveKey, data],
+    );
+    await p.getByRole("heading", { name: "Pick two neighbors" }).waitFor();
+    assert.equal(await p.locator(".role").count(), b.bff ? 2 : 1);
+    if (!b.bff)
+      assert.equal(
+        await person(b.skeptic ?? b.latecomer).getAttribute("aria-disabled"),
+        "true",
+      );
+    const legal = ids.filter((i) => canStart(b, i));
+    const invalid = legal
+      .flatMap((i) => legal.filter((j) => i < j).map((j) => [i, j]))
+      .find((pair) => {
+        const r = simulate(b, pair);
+        if (mode === "Skeptic")
+          return r.firstReport > 0 && r.missed.includes(b.skeptic);
+        return (r.early || r.apart) && !r.missed.length;
+      });
+    assert.ok(invalid);
+    await pick(invalid);
+    await action().click();
+    await button("Try again").waitFor();
+    if (mode === "Skeptic")
+      assert.equal(await person(b.skeptic).locator(".badge").innerText(), "½");
+    else
+      assert.match(
+        await p.locator(".controls h2").innerText(),
+        /too soon|out of sync/,
+      );
+    await button("Try again").click();
+    await pick(solve(b).wins[0]);
+    await action().click();
+    await checkWin();
   }
   if (process.env.WORKBENCH) {
     await p.goto(url + "/workbench/");

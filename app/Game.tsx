@@ -6,12 +6,14 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import {
   ArrowRight,
   CircleHelp,
   Coffee,
   MessageCircleMore,
+  Settings,
   Volume2,
   VolumeX,
   X,
@@ -24,6 +26,7 @@ import {
   type Session,
 } from "../lib/session";
 import {
+  canStart,
   goal,
   nameOf,
   samePair,
@@ -31,6 +34,7 @@ import {
   solve,
   type Pair,
 } from "../lib/game";
+import type { Difficulty } from "../lib/generator";
 import { MapView, rules } from "./Board";
 import { portraitSheet, PortraitsAvailable } from "./Art";
 
@@ -65,7 +69,7 @@ function Tutorial() {
       <h2>How to play</h2>
       <p>
         Pick two neighbors and tap <b>Spread the chismis</b>. Reach everyone
-        within three rounds. Try as many different pairs as you like.
+        within three rounds.
       </p>
       <div className="demo" aria-hidden="true">
         {["A", "B", "C", "D", "E", "F", "G"].map((c, i) => (
@@ -89,8 +93,7 @@ function Tutorial() {
       </button>
       <p>
         Each line is a friendship. News travels one step per round. Arrows only
-        go one way. Check the puzzle rules for anyone who waits, keeps quiet or
-        must stay out of the loop.
+        go one way. Check the rules beside the map for special neighbors.
       </p>
       <p>
         Tap a pick to remove it. After a miss, numbers show when people heard
@@ -105,7 +108,10 @@ export default function Game() {
   const sheet = useRef<HTMLImageElement>(null);
   const [portraitsReady, setPortraitsReady] = useState<boolean>();
   const [skipped, setSkipped] = useState<Session>();
+  const parked = useRef<Session | undefined>(undefined);
   const [sound, setSound] = useState(true);
+  const settings = useRef<HTMLDialogElement>(null);
+  const gear = useRef<HTMLButtonElement>(null);
   const [temporary, setTemporary] = useState(false);
   const [revision, setRevision] = useState(0);
   const audio = useRef<AudioContext | null>(null);
@@ -119,6 +125,26 @@ export default function Game() {
     }
   }
 
+  function switchDifficulty(difficulty: Difficulty) {
+    if (!session || (session.progress.difficulty ?? "Normal") === difficulty)
+      return;
+    const key = saveKey + "-parked";
+    let previous = parked.current;
+    try {
+      previous = restorePuzzle(localStorage.getItem(key)) ?? previous;
+      localStorage.setItem(key, JSON.stringify(session.progress));
+    } catch {
+      setTemporary(true);
+    }
+    parked.current = session;
+    setSkipped(undefined);
+    save(
+      previous && (previous.progress.difficulty ?? "Normal") === difficulty
+        ? previous
+        : nextPuzzle(undefined, undefined, difficulty),
+    );
+  }
+
   function enableAudio() {
     if (!window.AudioContext) return;
     try {
@@ -127,6 +153,17 @@ export default function Game() {
     } catch {
       /* Audio is optional. */
     }
+  }
+
+  function toggleSound() {
+    if (!sound) {
+      enableAudio();
+      tone(510);
+    }
+    setSound(!sound);
+    try {
+      localStorage.setItem("chismis-sound", sound ? "off" : "on");
+    } catch {}
   }
 
   function tone(pitch: number) {
@@ -202,38 +239,101 @@ export default function Game() {
   return (
     <PortraitsAvailable value={portraitsReady}>
       <Puzzle
-        key={session.progress.number + "-" + revision}
+        key={
+          (session.progress.difficulty ?? "Normal") +
+          "-" +
+          session.progress.number +
+          "-" +
+          revision
+        }
         session={session}
+        settingsButton={
+          <button
+            ref={gear}
+            className="icon"
+            aria-label="Settings"
+            aria-haspopup="dialog"
+            onClick={() => settings.current?.showModal()}
+          >
+            <Settings />
+          </button>
+        }
         save={save}
         skipped={skipped}
         setSkipped={setSkipped}
         sound={sound}
-        setSound={setSound}
         enableAudio={enableAudio}
         tone={tone}
         temporary={temporary}
       />
+      <dialog
+        ref={settings}
+        aria-labelledby="settings-title"
+        onClose={() => gear.current?.focus({ preventScroll: true })}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) e.currentTarget.close();
+        }}
+      >
+        <article className="settings">
+          <button
+            className="icon close"
+            aria-label="Close"
+            onClick={() => settings.current?.close()}
+          >
+            <X />
+          </button>
+          <h2 id="settings-title">Settings</h2>
+          <button
+            className="soundSwitch"
+            role="switch"
+            aria-checked={sound}
+            onClick={toggleSound}
+          >
+            {sound ? <Volume2 size={19} /> : <VolumeX size={19} />}
+            Sound
+            <span aria-hidden="true" />
+          </button>
+          <h3 id="mode-label">Game mode</h3>
+          <div className="difficulty" role="group" aria-labelledby="mode-label">
+            {(["Normal", "Expert"] as const).map((level) => (
+              <button
+                key={level}
+                aria-pressed={
+                  (session.progress.difficulty ?? "Normal") === level
+                }
+                onClick={() => switchDifficulty(level)}
+              >
+                {level}
+              </button>
+            ))}
+          </div>
+          <p>
+            Expert combines rules and has one winning pair. Each mode saves your
+            progress separately.
+          </p>
+        </article>
+      </dialog>
     </PortraitsAvailable>
   );
 }
 
 function Puzzle({
   session,
+  settingsButton,
   save,
   skipped,
   setSkipped,
   sound,
-  setSound,
   enableAudio,
   tone,
   temporary,
 }: {
   session: Session;
+  settingsButton: ReactNode;
   save: (state: Session) => void;
   skipped?: Session;
   setSkipped: (state?: Session) => void;
   sound: boolean;
-  setSound: (on: boolean) => void;
   enableAudio: () => void;
   tone: (pitch: number) => void;
   temporary: boolean;
@@ -325,7 +425,7 @@ function Puzzle({
     setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   }
   function choose(i: number) {
-    if (locked || i === b.secret) return;
+    if (locked || !canStart(b, i)) return;
     const remove = chosen.includes(i);
     if (!remove && chosen.length === 2) {
       setHint("Tap a starter to change your pick.");
@@ -360,6 +460,15 @@ function Puzzle({
       ? result.missed.length + " neighbors"
       : result.missed.map((i) => nameOf(b, i)).join(", "));
   const starters = picks.map((i) => nameOf(b, i)).join(" and ");
+  const violation = result?.early
+    ? nameOf(b, b.latecomer!) + " heard it too soon"
+    : result?.apart
+      ? "Mag-BFF out of sync"
+      : result && b.skeptic !== undefined && result.missed.includes(b.skeptic)
+        ? nameOf(b, b.skeptic) +
+          " needs " +
+          (result.firstReport < 0 ? "two sources" : "one more source")
+        : null;
   const status = playing
     ? "Round " + (round + 1) + " of " + turns
     : solution
@@ -369,11 +478,11 @@ function Puzzle({
         : result?.leaked
           ? "Naku, nabuking!"
           : result
-            ? result.reach + "/" + target + " heard it"
+            ? (violation ?? result.reach + "/" + target + " heard it")
             : picks.length === 2
               ? starters
               : picks.length === 1
-                ? "Pick one more neighbor"
+                ? "Pick one more"
                 : "Pick two neighbors";
   const detail =
     result && !playing
@@ -384,8 +493,16 @@ function Puzzle({
           " neighbors in " +
           turns +
           " rounds."
-        : (result.leaked ? nameOf(b, b.secret!) + " heard it. " : "") +
-          (miss ? miss + " missed out." : "")
+        : [
+            result.leaked && nameOf(b, b.secret!) + " heard it.",
+            result.leaked && violation && violation + ".",
+            miss && miss + " missed out.",
+            !miss &&
+              !result.leaked &&
+              "Everyone heard it, but the timing was off.",
+          ]
+            .filter(Boolean)
+            .join(" ")
       : null;
 
   return (
@@ -396,7 +513,9 @@ function Puzzle({
           <KoFiLink />
           <button
             className={"icon storyButton" + (finished ? " hasPayoff" : "")}
-            aria-label={finished ? "Read the chismis payoff" : "Read the chismis"}
+            aria-label={
+              finished ? "Read the chismis payoff" : "Read the chismis"
+            }
             onClick={() => open("rumor")}
           >
             <MessageCircleMore />
@@ -409,22 +528,7 @@ function Puzzle({
             <CircleHelp size={18} />
             <span>How to play</span>
           </button>
-          <button
-            className="icon"
-            aria-label={sound ? "Mute sound" : "Enable sound"}
-            onClick={() => {
-              if (!sound) {
-                enableAudio();
-                tone(510);
-              }
-              setSound(!sound);
-              try {
-                localStorage.setItem("chismis-sound", sound ? "off" : "on");
-              } catch {}
-            }}
-          >
-            {sound ? <Volume2 /> : <VolumeX />}
-          </button>
+          {settingsButton}
         </nav>
       </header>
       <div className="layout" ref={layout}>
@@ -442,6 +546,9 @@ function Puzzle({
             b={b}
             picks={picks}
             choose={choose}
+            onBlocked={(i) =>
+              setHint(nameOf(b, i) + " can’t start. Pick another neighbor.")
+            }
             locked={locked}
             result={result}
             round={shownRound}

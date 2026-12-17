@@ -18,30 +18,37 @@ Each board displays 16 neighbors connected by friendship lines. You select 2 sta
 
 1. Round 0 starts with your 2 chosen neighbors knowing the rumor.
 2. Each subsequent round, every informed neighbor passes the rumor simultaneously along all outgoing links, moving one step per round.
-3. You win when every required neighbor hears the rumor within 3 rounds and no protected neighbor hears it.
+3. You win when every required neighbor hears the rumor within 3 rounds, all timing rules hold, and no protected neighbor hears it.
 
 You can test as many distinct pairs as you want on the same board, while duplicate pairs are blocked. After a failed attempt, numbered badges mark the round each neighbor heard the rumor, `?` marks anyone who missed it, and the **How to play** dialog exposes a **Show one solution** preview.
 
 ## Puzzle modes
 
-Each new puzzle draws one of 6 modes from `lib/generator.ts` and avoids repeating recent graph degree signatures.
+Open **Settings** from the gear icon to turn sound on or off and switch between **Normal** and **Expert**. Each mode saves its own puzzle. Both use a 4×4 map, two starters and three rounds. Normal draws from the nine variants below. Expert pairs Latecomer, Skeptic or Mag-BFF with Keeper, Slow, One-way or Surprise. Each difficulty avoids repeating recent graph degree signatures.
 
 | Mode | Active rules | Propagation effect |
 | --- | --- | --- |
 | `Classic` | Standard links | All links are two-way; reach all 16 neighbors in 3 rounds. |
 | `Keeper` | 1 keeper | One interior neighbor hears the rumor and never passes it on. |
 | `Slow` | 1 slow neighbor | One interior neighbor waits an extra round (2 rounds total) before forwarding, including when picked as a starter. |
-| `One-way` | 4 directed links | Four edges carry arrows and transmit only in the arrow direction. |
+| `One-way` | 3 directed links | Three edges carry arrows and transmit only in the arrow direction. |
 | `Mixed` | 1 keeper, 1 slow, 2 one-way | Combines a keeper, a slow neighbor, and 2 directed links on one board. |
 | `Surprise` | 1 secret neighbor | One outer neighbor must stay uninformed while the other 15 hear the rumor. |
+| `Latecomer` | 1 latecomer | This neighbor must first hear the rumor in round 3 and cannot start. |
+| `Skeptic` | 1 skeptic | Two different friends must tell this neighbor, together or in separate rounds. The ½ badge marks the first report. The Skeptic cannot start and forwards the rumor one round after confirmation. |
+| `Mag-BFF` | 2 best friends | Both friends must first hear the rumor in the same round. |
 
-Every generated board passes `evaluate()` in `lib/generator.ts` with five constraints:
+The generator checks every legal starting pair. New boards must pass these checks in `lib/generator.ts`.
 
 - The graph is connected.
 - No single starter wins alone.
-- Between 1 and 3 winning pairs exist.
-- At least one near-miss pair shares a neighbor with a winning pair.
-- The two highest-degree neighbors cannot form a winning pair.
+- Normal has one or two winning pairs. Expert has exactly one.
+- Every required neighbor has a possible incoming source, or two for the Skeptic.
+- One near miss or timing trap shares a starter with a solution. Another misses just one person (or fails only on timing) and shares neither starter with any solution. In Expert this decoy must have high combined outgoing links without locking out the top hub from winning.
+- The two most connected eligible senders cannot win together. Picking both best friends or starting with the Keeper cannot solve the puzzle.
+- Removing any special role or converting the arrows to two-way links must change which legal pairs win.
+
+Saved puzzles from earlier versions use the original generator until you advance.
 
 ## Getting started
 
@@ -77,7 +84,7 @@ npm start
 | `npm run dev` | `next dev --webpack` | Runs the local dev server and enables `/workbench/`. |
 | `npm run build` | `next build --webpack` | Exports the static site to `out/`. |
 | `npm start` | `scripts/serve.mjs` | Serves `out/` on `127.0.0.1:3000` (or `PORT`). |
-| `npm run generate -- [Mode] [Seed]` | `scripts/generate.ts` | Prints a validated board JSON for an optional mode (`Classic` default) and unsigned 32-bit seed. |
+| `npm run generate -- [Mode] [Seed] [Difficulty]` | `scripts/generate.ts` | Prints a validated board as JSON. Defaults to Classic and Normal. For example, run `npm run generate -- Skeptic 42 Expert`. |
 | `npm run check` | `tsc --noEmit` | Runs TypeScript type-checking across the workspace. |
 | `npm test` | `tests/engine.test.ts` | Runs engine, generator, cast, and persistence tests with `node:test`. |
 | `npm run test:browser` | `tests/browser.mjs` | Runs Playwright end-to-end checks against a running server. |

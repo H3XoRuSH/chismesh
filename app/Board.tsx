@@ -1,5 +1,21 @@
-import { ArrowRight, LockKeyhole, Hourglass, Star, EyeOff } from "lucide-react";
-import { friends, ids, nameOf, type Board, type Result } from "../lib/game";
+import {
+  ArrowRight,
+  LockKeyhole,
+  Hourglass,
+  Star,
+  EyeOff,
+  Clock3,
+  MessagesSquare,
+  Users,
+} from "lucide-react";
+import {
+  canStart,
+  friends,
+  ids,
+  nameOf,
+  type Board,
+  type Result,
+} from "../lib/game";
 import { Face } from "./Art";
 
 export function rules(b: Board) {
@@ -32,6 +48,30 @@ export function rules(b: Board) {
       roleLabel: "",
       id: -1,
     });
+  if (b.latecomer !== undefined)
+    items.push({
+      Icon: Clock3,
+      text: nameOf(b, b.latecomer) + " must first hear it in round 3.",
+      roleLabel: "Latecomer, must first hear it in round 3",
+      id: b.latecomer,
+    });
+  if (b.skeptic !== undefined)
+    items.push({
+      Icon: MessagesSquare,
+      text: nameOf(b, b.skeptic) + " needs two friends to confirm it.",
+      roleLabel: "Skeptic, needs two different sources",
+      id: b.skeptic,
+    });
+  if (b.bff)
+    items.push({
+      Icon: Users,
+      text:
+        b.bff.map((i) => nameOf(b, i)).join(" and ") +
+        " must hear it in the same round.",
+      roleLabel: "Mag-BFF, must hear it together",
+      id: b.bff[0],
+      partner: b.bff[1],
+    });
   return items;
 }
 
@@ -39,20 +79,24 @@ type Props = {
   b: Board;
   picks: number[];
   choose: (i: number) => void;
+  onBlocked?: (i: number) => void;
   locked: boolean;
   result?: Result;
   round: number;
   playing?: boolean;
+  editLinks?: boolean;
 };
 
 export function MapView({
   b,
   picks,
   choose,
+  onBlocked,
   locked,
   result,
   round,
   playing = false,
+  editLinks = false,
 }: Props) {
   const x = (i: number) => 50 + (i % 4) * 100;
   const y = (i: number) => 48 + Math.floor(i / 4) * 100;
@@ -72,17 +116,24 @@ export function MapView({
           const dx = x(c) - x(a),
             dy = y(c) - y(a);
           const source =
-            result && result.heard[a] > result.heard[c] && !one ? c : a;
+            result &&
+            !one &&
+            result.heard[c] >= 0 &&
+            (result.heard[a] < 0 || result.heard[a] > result.heard[c])
+              ? c
+              : a;
           const dest = source === a ? c : a;
+          const arrival =
+            result && result.heard[source] >= 0 && source !== b.keeper
+              ? result.heard[source] + (source === b.slow ? 2 : 1)
+              : -1;
           const carries =
             result &&
-            result.heard[source] >= 0 &&
-            source !== b.keeper &&
-            result.heard[source] + (source === b.slow ? 2 : 1) ===
-              result.heard[dest];
-          const active = carries && seen(dest);
-          const traveling =
-            playing && carries && result.heard[dest] === round + 1;
+            arrival > 0 &&
+            (arrival === result.heard[dest] ||
+              (dest === b.skeptic && arrival === result.firstReport));
+          const active = carries && arrival <= round;
+          const traveling = playing && carries && arrival === round + 1;
           const length = Math.hypot(dx, dy);
           const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
           return (
@@ -127,18 +178,31 @@ export function MapView({
         })}
       </svg>
       {ids.map((i) => {
-        const role = roles.find((r) => r.id === i);
+        const role = roles.find((r) => r.id === i || r.partner === i);
         const selected = picks.includes(i);
         const title = nameOf(b, i);
         const heard = seen(i);
+        const pending =
+          i === b.skeptic &&
+          !heard &&
+          result &&
+          result.firstReport > 0 &&
+          result.firstReport <= round;
         const state = selected
           ? "Starter"
           : heard
             ? "Round " + result!.heard[i]
-            : done
-              ? "Missed"
-              : "";
-        const banned = i === b.secret;
+            : pending
+              ? "One of two sources"
+              : done
+                ? "Missed"
+                : "";
+        const banned = !editLinks && !canStart(b, i);
+        const failed =
+          done &&
+          ((i === b.latecomer && result.early) ||
+            (b.bff?.includes(i) && result.apart) ||
+            (i === b.secret && result.leaked));
         const contacts = friends(b, i).map((j) => nameOf(b, j));
         const tells =
           i === b.keeper || !contacts.length
@@ -153,7 +217,7 @@ export function MapView({
               "person",
               selected ? "picked" : "",
               heard ? "informed" : "",
-              banned && heard ? "leak" : "",
+              failed ? "leak" : "",
             ].join(" ")}
             style={{ left: x(i) / 4 + "%", top: y(i) / 4 + "%" }}
             aria-pressed={selected}
@@ -161,13 +225,15 @@ export function MapView({
             aria-label={[
               title,
               role?.roleLabel,
-              banned && !heard && done ? "Secret kept" : state,
+              i === b.secret && !heard && done ? "Secret kept" : state,
               tells,
             ]
               .filter(Boolean)
               .join(". ")}
             onClick={() => {
-              if (!locked && !banned) choose(i);
+              if (locked) return;
+              if (banned) onBlocked?.(i);
+              else choose(i);
             }}
           >
             <span className="portrait">
@@ -183,7 +249,9 @@ export function MapView({
                     <Star fill="currentColor" size={15} />
                   ) : heard ? (
                     result!.heard[i]
-                  ) : banned ? (
+                  ) : pending ? (
+                    "½"
+                  ) : i === b.secret ? (
                     "✓"
                   ) : (
                     "?"

@@ -9,6 +9,8 @@ import {
 } from "../lib/session.ts";
 import {
   goal,
+  friends,
+  canStart,
   ids,
   names,
   simulate,
@@ -16,7 +18,13 @@ import {
   type Board,
   type Edge,
 } from "../lib/game.ts";
-import { evaluate, generate, signature, modes } from "../lib/generator.ts";
+import {
+  evaluate,
+  generate,
+  signature,
+  modes,
+  expertModes,
+} from "../lib/generator.ts";
 
 function fixture(links: string): Board {
   return {
@@ -76,6 +84,51 @@ test("special neighbors, directed edges and secret leakage", () => {
   assert.equal(leaked.won, false);
 });
 
+test("the Skeptic waits for two distinct sources, even across rounds", () => {
+  const b: Board = {
+    cast: [0, 1, 2, 3, 4],
+    edges: [
+      [0, 2],
+      [1, 3],
+      [3, 2],
+      [2, 4],
+    ],
+    skeptic: 2,
+  };
+  const staggered = simulate(b, [0, 1]);
+  assert.equal(staggered.firstReport, 1);
+  assert.deepEqual(staggered.heard, [0, 0, 2, 1, 3]);
+  assert.ok(staggered.won);
+  assert.deepEqual(simulate(b, [0, 3]).heard, [0, 1, 1, 0, 2]);
+  assert.deepEqual(
+    simulate({ ...b, edges: [...b.edges, [0, 2]] }, [0]).heard,
+    [0, -1, -1, -1, -1],
+  );
+  assert.ok(!canStart(b, 2));
+});
+
+test("timing can invalidate an otherwise complete spread", () => {
+  const b: Board = {
+    cast: [0, 1, 2, 3, 4],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+    ],
+  };
+  const late = { ...b, latecomer: 4 };
+  assert.ok(!canStart(late, 4));
+  assert.ok(simulate(late, [0, 1]).won);
+  const early = simulate(late, [0, 2]);
+  assert.ok(early.early && !early.won && early.reach === 5);
+  const pals: Board = { ...b, bff: [1, 3] };
+  assert.ok(simulate(pals, [0, 4]).won);
+  assert.ok(simulate(pals, [1, 3]).won);
+  const apart = simulate(pals, [0, 1]);
+  assert.ok(apart.apart && !apart.won && apart.reach === 5);
+});
+
 test("save restores the same board and refuses corrupted or impossible histories", () => {
   const current = nextPuzzle(undefined, 345);
   const win = solve(current.board).wins[0];
@@ -97,6 +150,7 @@ test("save restores the same board and refuses corrupted or impossible histories
     JSON.stringify({ ...stamp, editing: true }),
     JSON.stringify({ ...stamp, attempts: [win, win] }),
     JSON.stringify({ ...stamp, chosen: [20] }),
+    JSON.stringify({ ...stamp, difficulty: "Bad" }),
   ]) {
     assert.equal(restorePuzzle(damaged), undefined);
   }
@@ -104,7 +158,7 @@ test("save restores the same board and refuses corrupted or impossible histories
 
 test("saved misses remain retryable through the last unused pair", () => {
   const { board, progress } = nextPuzzle(undefined, 345);
-  const eligible = ids.filter((i) => i !== board.secret);
+  const eligible = ids.filter((i) => canStart(board, i));
   const misses = eligible.flatMap((i) =>
     eligible
       .filter((j) => i < j && !simulate(board, [i, j]).won)
@@ -132,14 +186,28 @@ function verifyDistances(b: Board) {
     if (a !== b.keeper) dist[a][c] = a === b.slow ? 2 : 1;
     if (!one && c !== b.keeper) dist[c][a] = c === b.slow ? 2 : 1;
   }
-  for (const k of ids)
+  // Compute paths that do not depend on the Skeptic's own confirmation.
+  for (const k of ids) {
+    if (k === b.skeptic) continue;
     for (const a of ids)
       for (const c of ids)
         dist[a][c] = Math.min(dist[a][c], dist[a][k] + dist[k][c]);
+  }
   for (const a of ids)
     for (const c of ids) {
-      if (a >= c || a === b.secret || c === b.secret) continue;
+      if (a >= c || !canStart(b, a) || !canStart(b, c)) continue;
       const times = ids.map((i) => Math.min(dist[a][i], dist[c][i]));
+      if (b.skeptic !== undefined) {
+        const s = b.skeptic;
+        const arrivals = ids
+          .filter((i) => i !== b.keeper && friends(b, i).includes(s))
+          .map((i) => times[i] + (i === b.slow ? 2 : 1))
+          .sort((x, y) => x - y);
+        const confirmed = arrivals[1] ?? Infinity;
+        times[s] = confirmed;
+        for (const i of ids)
+          times[i] = Math.min(times[i], confirmed + dist[s][i]);
+      }
       const finish = Math.min(
         3,
         Math.max(...times.filter((_, i) => i !== b.secret)),
@@ -153,30 +221,49 @@ function verifyDistances(b: Board) {
       assert.equal(
         r.won,
         r.reach === goal(b) &&
-          (b.secret === undefined || times[b.secret] > finish),
+          (b.secret === undefined || times[b.secret] > finish) &&
+          (b.latecomer === undefined || times[b.latecomer] === 3) &&
+          (!b.bff || times[b.bff[0]] === times[b.bff[1]]),
       );
     }
 }
 
-test("new games draw rules independently and keep separate story positions", (t) => {
-  const draws = [5, 5, 2, 1, 5, 2];
+test("new games avoid back-to-back repeats and keep separate story positions", (t) => {
+  const sequence = [
+    "Surprise",
+    "Slow",
+    "Surprise",
+    "Keeper",
+    "Surprise",
+    "One-way",
+  ] as const;
   let index = 0;
-  t.mock.method(Math, "random", () => (draws[index++] + 0.5) / modes.length);
+  let previousMode: string | undefined;
+  t.mock.method(Math, "random", () => {
+    const pool = previousMode
+      ? modes.filter((m) => m !== previousMode)
+      : modes;
+    const target = sequence[index++];
+    return (pool.indexOf(target) + 0.5) / pool.length;
+  });
   let current: Session | undefined;
-  const priorCounts = [0, 1, 2, 2, 2, 3];
-  for (const [i, modeIndex] of draws.entries()) {
+  const priorCounts = [0, 1, 1, 2, 2, 3];
+  for (const [i, target] of sequence.entries()) {
     const previous: Session | undefined = current;
+    previousMode = previous?.progress.mode;
     current = nextPuzzle(previous, 123 + i);
-    assert.equal(current.progress.mode, modes[modeIndex]);
+    assert.equal(current.progress.mode, target);
     assert.equal(current.progress.priorSurprises, priorCounts[i]);
     assert.deepEqual(restorePuzzle(JSON.stringify(current.progress)), current);
-    if (previous)
+    if (previous) {
+      assert.notEqual(current.progress.mode, previous.progress.mode);
       assert.notDeepEqual(
         storyFor(previous.progress),
         storyFor(current.progress),
       );
+    }
   }
-  assert.equal(index, draws.length);
+  assert.equal(index, sequence.length);
 });
 
 test("each neighbor has a distinct name and bundled portrait", () => {
@@ -208,7 +295,12 @@ test("older saves keep their original mode, rumor and cast", () => {
   assert.equal(restored.progress.mode, "Surprise");
   assert.equal(restored.progress.priorSurprises, 1);
   const cast = [4, 10, 14, 9, 2, 11, 0, 3, 6, 12, 7, 8, 1, 15, 5, 13];
-  assert.deepEqual(restored.board, { ...generate(345, "Surprise"), cast });
+  assert.deepEqual(restored.board, {
+    ...generate(345, "Surprise", { difficulty: "Legacy" }),
+    cast,
+  });
+  assert.equal(restored.board.secret, 12);
+  assert.deepEqual(restored.board.edges[0], [5, 10]);
   assert.equal(
     restorePuzzle(JSON.stringify({ ...legacy, rosterSize: names.length + 1 })),
     undefined,
@@ -224,18 +316,106 @@ test("older saves keep their original mode, rumor and cast", () => {
   );
 });
 
+function checkQuality(b: Board, expert: boolean) {
+  const { wins, near, traps } = solve(b);
+  assert.ok(wins.length >= 1 && wins.length <= (expert ? 1 : 2));
+  assert.ok(
+    b.keeper === undefined || wins.every((w) => !w.includes(b.keeper!)),
+  );
+  const degree = ids.map((i) =>
+    i === b.keeper || !canStart(b, i) ? 0 : friends(b, i).length,
+  );
+  const top = degree.toSorted((a, c) => c - a);
+  const decoys = [...near, ...traps].filter((pair) =>
+    wins.every((w) => w.every((i) => !pair.includes(i))),
+  );
+  assert.ok(decoys.length > 0);
+  if (expert)
+    assert.ok(
+      decoys.some(([a, c]) => degree[a] + degree[c] >= top[1] + top[2]),
+    );
+  const senders = ids.filter(
+    (i) => i !== b.secret && i !== b.keeper && i !== b.latecomer,
+  );
+  for (const i of ids) {
+    if (i === b.secret) continue;
+    const sources = senders.filter((j) => friends(b, j).includes(i));
+    assert.ok(sources.length >= (i === b.skeptic ? 2 : 1));
+  }
+  for (const role of [
+    "keeper",
+    "slow",
+    "secret",
+    "latecomer",
+    "skeptic",
+    "bff",
+  ] as const) {
+    if (b[role] === undefined) continue;
+    const without = solve({ ...b, [role]: undefined }).wins.filter((p) =>
+      p.every((i) => canStart(b, i)),
+    );
+    assert.notDeepEqual(without, wins);
+  }
+}
+
+test("Expert combines balanced rules with one solution and a strong disjoint decoy", (t) => {
+  let draw = 0;
+  let previousMode: string | undefined;
+  t.mock.method(Math, "random", () => {
+    const pool = previousMode
+      ? expertModes.filter((m) => m !== previousMode)
+      : expertModes;
+    const target = expertModes[draw++ % expertModes.length];
+    return (pool.indexOf(target) + 0.5) / pool.length;
+  });
+  let session: Session | undefined;
+  const twistCounts = { latecomer: 0, skeptic: 0, bff: 0 };
+  for (let i = 0; i < 42; i++) {
+    previousMode = session?.progress.mode;
+    session = nextPuzzle(session, 5432 + i, i === 0 ? "Expert" : undefined);
+    const { board, progress } = session;
+    assert.equal(progress.mode, expertModes[i % expertModes.length]);
+    assert.equal(progress.difficulty, "Expert");
+    if (previousMode) assert.notEqual(progress.mode, previousMode);
+    assert.ok(
+      board.keeper !== undefined ||
+        board.slow !== undefined ||
+        board.secret !== undefined ||
+        board.edges.some((e) => e[2]),
+    );
+    assert.ok(
+      board.latecomer !== undefined || board.skeptic !== undefined || board.bff,
+    );
+    if (board.latecomer !== undefined) twistCounts.latecomer++;
+    if (board.skeptic !== undefined) twistCounts.skeptic++;
+    if (board.bff) twistCounts.bff++;
+    checkQuality(board, true);
+    verifyDistances(board);
+    assert.deepEqual(restorePuzzle(JSON.stringify(progress)), session);
+  }
+  assert.ok(
+    twistCounts.latecomer >= 8 &&
+      twistCounts.skeptic >= 8 &&
+      twistCounts.bff >= 8,
+  );
+});
+
 test("endless games stay solvable across all modes, beyond a year of boards", (t) => {
   let draw = 0;
-  t.mock.method(
-    Math,
-    "random",
-    () => ((draw++ % modes.length) + 0.5) / modes.length,
-  );
+  let previousMode: string | undefined;
+  t.mock.method(Math, "random", () => {
+    const pool = previousMode
+      ? modes.filter((m) => m !== previousMode)
+      : modes;
+    const target = modes[draw++ % modes.length];
+    return (pool.indexOf(target) + 0.5) / pool.length;
+  });
   let session: Session | undefined;
   const recent: string[] = [];
   const seen = new Set<number>();
   let lastCast: number[] = [];
   for (let index = 0; index < 400; index++) {
+    previousMode = session?.progress.mode;
     session = nextPuzzle(session, 39817 + index);
     const { board: b, progress } = session;
     assert.equal(progress.number, index + 1);
@@ -244,11 +424,13 @@ test("endless games stay solvable across all modes, beyond a year of boards", (t
     assert.ok(progress.editing);
     assert.ok(storyFor(progress)[0].length > 0);
     assert.equal(progress.mode, modes[index % modes.length]);
+    if (previousMode) assert.notEqual(progress.mode, previousMode);
     assert.deepEqual(generate(progress.seed, progress.mode), b);
     assert.equal(evaluate(b), "");
+    checkQuality(b, false);
     assert.ok(!recent.includes(signature(b)));
     recent.push(signature(b));
-    if (recent.length > 3) recent.shift();
+    if (recent.length > 5) recent.shift();
     assert.equal(b.cast.length, 16);
     assert.equal(new Set(b.cast).size, 16);
     assert.ok(b.cast.filter((id) => !lastCast.includes(id)).length >= 6);
