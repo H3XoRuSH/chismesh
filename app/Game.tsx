@@ -32,6 +32,7 @@ import {
   type Pair,
 } from "../lib/game";
 import { MapView, rules } from "./Board";
+import { portraitSheet, PortraitsAvailable } from "./Art";
 
 // Let the last wave settle before passing the rumor on.
 const PAUSE_MS = 280;
@@ -101,6 +102,8 @@ function Tutorial() {
 
 export default function Game() {
   const [session, setSession] = useState<Session>();
+  const sheet = useRef<HTMLImageElement>(null);
+  const [portraitsReady, setPortraitsReady] = useState<boolean>();
   const [skipped, setSkipped] = useState<Session>();
   const [sound, setSound] = useState(true);
   const [temporary, setTemporary] = useState(false);
@@ -143,6 +146,14 @@ export default function Game() {
   }
 
   useEffect(() => {
+    const image = sheet.current!;
+    void image.decode().then(
+      () => setPortraitsReady(true),
+      () => setPortraitsReady(false),
+    );
+  }, []);
+
+  useEffect(() => {
     try {
       setSound(localStorage.getItem("chismis-sound") !== "off");
     } catch {}
@@ -171,9 +182,16 @@ export default function Game() {
     };
   }, []);
 
-  if (!session)
+  if (!session || portraitsReady === undefined)
     return (
       <main className="loading">
+        <img
+          ref={sheet}
+          hidden
+          src={portraitSheet}
+          alt=""
+          fetchPriority="high"
+        />
         <Logo />
         <p role="status">Loading the chismis…</p>
         <noscript>
@@ -182,18 +200,20 @@ export default function Game() {
       </main>
     );
   return (
-    <Puzzle
-      key={session.progress.number + "-" + revision}
-      session={session}
-      save={save}
-      skipped={skipped}
-      setSkipped={setSkipped}
-      sound={sound}
-      setSound={setSound}
-      enableAudio={enableAudio}
-      tone={tone}
-      temporary={temporary}
-    />
+    <PortraitsAvailable value={portraitsReady}>
+      <Puzzle
+        key={session.progress.number + "-" + revision}
+        session={session}
+        save={save}
+        skipped={skipped}
+        setSkipped={setSkipped}
+        sound={sound}
+        setSound={setSound}
+        enableAudio={enableAudio}
+        tone={tone}
+        temporary={temporary}
+      />
+    </PortraitsAvailable>
   );
 }
 

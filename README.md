@@ -97,10 +97,12 @@ You can load your current saved puzzle from `localStorage` or generate new board
 app/
   Game.tsx           Main game UI, wave animation, Web Audio tones, and localStorage sync (chismis-endless-v1, chismis-sound)
   Board.tsx          Interactive 4x4 SVG map, directed arrows, round badges, and ARIA labels
-  Art.tsx            Portrait renderer for unmodified Microsoft Fluent Emoji SVGs in public/fluent/
+  Art.tsx            Displays each neighbor's tile from the preloaded portrait sheet, with initials as a fallback
+  portraits.svg/     Combines all 32 Microsoft Fluent Emoji portraits from public/fluent/ into one static SVG at build time
   workbench/         Development-only puzzle inspector and board editor
 lib/
   game.ts            Propagation simulator (simulate), exhaustive solver (solve), and neighbor roster
+  portraits.ts       Shared tile positions for building and displaying the portrait sheet
   generator.ts       Seeded planar graph generator (generate), mode rules, and validator (evaluate)
   session.ts         Puzzle progression, cast rotation (at least 6 new neighbors per puzzle), and save validation
   rumors.ts          Filipino rumor and surprise-mode story pairs with win punchlines

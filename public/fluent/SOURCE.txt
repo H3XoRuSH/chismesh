@@ -3,19 +3,19 @@ https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c7
 Includes the 32 neighbor portraits, Shushing Face and the Speech Balloon favicon.
 
 Additional portraits by asset directory and skin tone
-joy.svg  Woman singer/Medium/Flat/
-rex.svg  Man mechanic/Medium-Dark/Flat/
-bea.svg  Woman pilot/Medium-Light/Flat/
-cal.svg  Man firefighter/Medium/Flat/
-paz.svg  Woman judge/Medium-Dark/Flat/
-leo.svg  Man office worker/Medium/Flat/
-kit.svg  Woman construction worker/Medium-Light/Flat/
-eli.svg  Man astronaut/Medium-Dark/Flat/
-jem.svg  Woman curly hair/Medium/Flat/
-sam.svg  Man farmer/Medium-Light/Flat/
-ysa.svg  Woman detective/Medium/Flat/
-raj.svg  Man wearing turban/Medium-Dark/Flat/
-zoe.svg  Woman blonde hair/Light/Flat/
-art.svg  Man in tuxedo/Medium/Flat/
-len.svg  Woman factory worker/Medium-Dark/Flat/
-dom.svg  Man white hair/Medium-Light/Flat/
+bituin.svg  Woman singer/Medium/Flat/
+bong.svg  Man mechanic/Medium-Dark/Flat/
+laya.svg  Woman pilot/Medium-Light/Flat/
+dado.svg  Man firefighter/Medium/Flat/
+pilar.svg  Woman judge/Medium-Dark/Flat/
+chito.svg  Man office worker/Medium/Flat/
+inday.svg  Woman construction worker/Medium-Light/Flat/
+kidlat.svg  Man astronaut/Medium-Dark/Flat/
+diwa.svg  Woman curly hair/Medium/Flat/
+andoy.svg  Man farmer/Medium-Light/Flat/
+sinta.svg  Woman detective/Medium/Flat/
+omar.svg  Man wearing turban/Medium-Dark/Flat/
+baby.svg  Woman blonde hair/Light/Flat/
+iking.svg  Man in tuxedo/Medium/Flat/
+leni.svg  Woman factory worker/Medium-Dark/Flat/
+pido.svg  Man white hair/Medium-Light/Flat/

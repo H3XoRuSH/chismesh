@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { saveKey, restorePuzzle } from "../lib/session.ts";
 import { solve, simulate, ids, nameOf, friends } from "../lib/game.ts";
+import { portraitPosition, tile } from "../lib/portraits.ts";
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || undefined,
@@ -43,9 +44,29 @@ try {
     }
   }
   await initial.close();
-  await p.goto(url);
+  const portraitRequests = [];
+  p.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith("/portraits.svg") || path.includes("/fluent/"))
+      portraitRequests.push(path);
+  });
+  const sheet = Promise.withResolvers();
+  await p.route(
+    "**/portraits.svg",
+    async (route) => {
+      await sheet.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await p.goto(url, { waitUntil: "domcontentloaded" });
+  await p.waitForFunction((key) => localStorage.getItem(key), saveKey);
+  assert.ok(await p.locator(".loading").isVisible());
+  assert.equal(await p.locator(".person").count(), 0);
+  sheet.resolve();
   await person(0).waitFor();
   assert.ok(await p.locator(".loading").isHidden());
+  assert.deepEqual(portraitRequests, ["/portraits.svg"]);
   const saveData = () =>
     p.evaluate((key) => localStorage.getItem(key), saveKey);
   assert.equal(await p.title(), "ChisMesh");
@@ -74,15 +95,18 @@ try {
     const labels = ids.map((i) => nameOf(board, i));
     assert.equal(new Set(labels).size, 16);
     assert.deepEqual(await p.locator(".person .tag").allTextContents(), labels);
-    const faces = await p
-      .locator(".person .face")
-      .evaluateAll(async (images) => {
-        await Promise.all(images.map((img) => img.decode()));
-        return images.map((img) => img.getAttribute("src"));
-      });
+    const faces = await p.locator(".person .face image").evaluateAll((images) =>
+      images.map((img) => [
+        img.getAttribute("href"),
+        img.parentElement.getAttribute("viewBox"),
+      ]),
+    );
     assert.deepEqual(
       faces,
-      labels.map((name) => "/fluent/" + name.toLowerCase() + ".svg"),
+      board.cast.map((id) => {
+        const { x, y } = portraitPosition(id);
+        return ["/portraits.svg", `${x} ${y} ${tile} ${tile}`];
+      }),
     );
   }
   await checkCast(board);
@@ -157,9 +181,12 @@ try {
   await checkWin();
   await p.reload();
   await checkWin();
+  const requestsBeforeNext = portraitRequests.length;
   await button("Next puzzle").click();
   assert.equal(JSON.parse(await saveData()).number, 2);
   await p.getByRole("heading", { name: "Pick two neighbors" }).waitFor();
+  await checkCast(restorePuzzle(await saveData()).board);
+  assert.equal(portraitRequests.length, requestsBeforeNext);
   await resetFixture();
   await p.reload();
   await person(0).waitFor();
@@ -414,6 +441,7 @@ try {
   await checkPhoneLayout();
   await phone.close();
   const privatePage = await browser.newPage();
+  await privatePage.route("**/portraits.svg", (route) => route.abort());
   await privatePage.addInitScript(() =>
     Object.defineProperty(window, "localStorage", {
       get() {
@@ -423,6 +451,7 @@ try {
   );
   await privatePage.goto(url);
   await privatePage.getByText(/Storage unavailable/).waitFor({ timeout: 5000 });
+  assert.equal(await privatePage.locator(".face text").count(), 16);
   const oldMap = await privatePage.locator(".map").elementHandle();
   await privatePage.getByRole("button", { name: "Next puzzle" }).click();
   await privatePage.waitForFunction((el) => !el.isConnected, oldMap, {
