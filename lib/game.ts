@@ -122,22 +122,122 @@ export function simulate(b: Board, picks: number[], routes?: number[][]) {
 export type Result = ReturnType<typeof simulate>;
 
 export function solve(b: Board) {
-  // Compute the outgoing links once when checking all possible starting pairs.
+  const n = b.cast.length;
+  // Compute outgoing links once; deduplicate per sender for Skeptic checks.
   const routes = b.cast.map((_, i) => friends(b, i));
+  const keeper = b.keeper;
+  const slow = b.slow;
+  const secret = b.secret;
+  const latecomer = b.latecomer;
+  const skeptic = b.skeptic;
+  const bff = b.bff;
+
+  const can = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (canStart(b, i)) can[i] = 1;
+
+  // Shortest arrival times (clamped at 4 = unreachable within 3 rounds) without
+  // routing through the Skeptic as an intermediate sender.
+  const dist = new Uint8Array(n * n);
+  dist.fill(4);
+  for (let a = 0; a < n; a++) {
+    if (!can[a] && a !== skeptic) continue;
+    const base = a * n;
+    dist[base + a] = 0;
+    if (a !== keeper) {
+      const nt0 = a === slow ? 2 : 1;
+      for (const v of routes[a]) if (nt0 < dist[base + v]) dist[base + v] = nt0;
+    }
+    for (let u = 0; u < n; u++) {
+      if (dist[base + u] !== 1 || u === keeper || u === skeptic) continue;
+      const nt1 = u === slow ? 3 : 2;
+      for (const v of routes[u]) if (nt1 < dist[base + v]) dist[base + v] = nt1;
+    }
+    for (let u = 0; u < n; u++) {
+      if (dist[base + u] !== 2 || u === keeper || u === skeptic || u === slow)
+        continue;
+      for (const v of routes[u]) if (3 < dist[base + v]) dist[base + v] = 3;
+    }
+  }
+
+  const skepticSenders: number[] = [];
+  if (skeptic !== undefined) {
+    for (let u = 0; u < n; u++) {
+      if (u !== keeper && routes[u].includes(skeptic)) skepticSenders.push(u);
+    }
+  }
+  const sBase = skeptic !== undefined ? skeptic * n : 0;
+
   const wins: Pair[] = [],
     near: Pair[] = [],
     traps: Pair[] = [],
     singles: number[] = [];
-  for (let i = 0; i < b.cast.length; i++) {
-    if (!canStart(b, i)) continue;
-    if (simulate(b, [i], routes).won) singles.push(i);
-    for (let j = i + 1; j < b.cast.length; j++) {
-      if (!canStart(b, j)) continue;
-      const r = simulate(b, [i, j], routes);
-      if (r.won) wins.push([i, j]);
-      else if (!r.missed.length && (r.leaked || r.early || r.apart))
+  const times = new Uint8Array(n);
+
+  function evalPair(a: number, c: number) {
+    const aBase = a * n;
+    const cBase = c * n;
+    for (let v = 0; v < n; v++) {
+      const da = dist[aBase + v];
+      const dc = dist[cBase + v];
+      times[v] = da < dc ? da : dc;
+    }
+    if (skeptic !== undefined) {
+      let m1 = 4,
+        m2 = 4;
+      for (let idx = 0; idx < skepticSenders.length; idx++) {
+        const u = skepticSenders[idx];
+        const t = times[u];
+        if (t >= 3) continue;
+        const arr = t + (u === slow ? 2 : 1);
+        if (arr < m1) {
+          m2 = m1;
+          m1 = arr;
+        } else if (arr < m2) {
+          m2 = arr;
+        }
+      }
+      times[skeptic] = m2;
+      if (m2 < 3) {
+        for (let v = 0; v < n; v++) {
+          const via = m2 + dist[sBase + v];
+          if (via < times[v]) times[v] = via;
+        }
+      }
+    }
+    let missed = 0;
+    let maxReq = 0;
+    for (let v = 0; v < n; v++) {
+      if (v === secret) continue;
+      const t = times[v];
+      if (t > 3) missed++;
+      else if (t > maxReq) maxReq = t;
+    }
+    const finish = missed > 0 ? 3 : maxReq;
+    const leaked = secret !== undefined && times[secret] <= finish;
+    const early =
+      latecomer !== undefined &&
+      times[latecomer] <= finish &&
+      times[latecomer] < 3;
+    let apart = false;
+    if (bff) {
+      const h0 = times[bff[0]] <= finish ? times[bff[0]] : -1;
+      const h1 = times[bff[1]] <= finish ? times[bff[1]] : -1;
+      apart = h0 !== h1;
+    }
+    return { missed, leaked, early, apart };
+  }
+
+  for (let i = 0; i < n; i++) {
+    if (!can[i]) continue;
+    const s = evalPair(i, i);
+    if (!s.missed && !s.leaked && !s.early && !s.apart) singles.push(i);
+    for (let j = i + 1; j < n; j++) {
+      if (!can[j]) continue;
+      const r = evalPair(i, j);
+      if (!r.missed && !r.leaked && !r.early && !r.apart) wins.push([i, j]);
+      else if (!r.missed && (r.leaked || r.early || r.apart))
         traps.push([i, j]);
-      else if (!r.leaked && !r.early && !r.apart && r.missed.length === 1)
+      else if (!r.leaked && !r.early && !r.apart && r.missed === 1)
         near.push([i, j]);
     }
   }

@@ -20,11 +20,13 @@ import {
 } from "../lib/game.ts";
 import {
   evaluate,
+  expertCombos,
   generate,
   signature,
   modes,
   expertModes,
 } from "../lib/generator.ts";
+import { coverage, decoyTier } from "../lib/quality.ts";
 
 function fixture(links: string): Board {
   return {
@@ -352,31 +354,201 @@ function checkQuality(b: Board, expert: boolean) {
   ] as const) {
     if (b[role] === undefined) continue;
     const without = solve({ ...b, [role]: undefined }).wins.filter((p) =>
-      p.every((i) => canStart(b, i)),
+      p.every((i) => canStart(b, i) && (role !== "keeper" || i !== b.keeper)),
     );
     assert.notDeepEqual(without, wins);
   }
 }
 
-test("Expert combines balanced rules with one solution and a strong disjoint decoy", (t) => {
+test("fast distance-matrix solve matches brute-force simulate on every single and pair", () => {
+  const samples = [
+    generate(11, "Classic"),
+    generate(22, "Keeper"),
+    generate(33, "Slow"),
+    generate(44, "One-way"),
+    generate(55, "Mixed"),
+    generate(66, "Surprise"),
+    generate(77, "Latecomer"),
+    generate(88, "Skeptic"),
+    generate(99, "Mag-BFF"),
+    generate(101, "Surprise", { difficulty: "Expert", twist: "Skeptic" }),
+    generate(102, "One-way", { difficulty: "Expert", twist: "Latecomer" }),
+    generate(103, "Slow", { difficulty: "Expert", twist: "Mag-BFF" }),
+  ];
+  for (const b of samples) {
+    const fast = solve(b);
+    const routes = b.cast.map((_, i) => friends(b, i));
+    const wins: [number, number][] = [];
+    const near: [number, number][] = [];
+    const traps: [number, number][] = [];
+    const singles: number[] = [];
+    for (let i = 0; i < b.cast.length; i++) {
+      if (!canStart(b, i)) continue;
+      if (simulate(b, [i], routes).won) singles.push(i);
+      for (let j = i + 1; j < b.cast.length; j++) {
+        if (!canStart(b, j)) continue;
+        const r = simulate(b, [i, j], routes);
+        if (r.won) wins.push([i, j]);
+        else if (!r.missed.length && (r.leaked || r.early || r.apart))
+          traps.push([i, j]);
+        else if (!r.leaked && !r.early && !r.apart && r.missed.length === 1)
+          near.push([i, j]);
+      }
+    }
+    const close = near.some((p) =>
+      wins.some((w) => w.some((i) => p.includes(i))),
+    );
+    assert.deepEqual(fast, { wins, near, traps, singles, close });
+  }
+});
+
+test("v1 saves keep their original boards and invalid v2 metadata is rejected", () => {
+  const v1Board = generate(1053, "Skeptic", {
+    difficulty: "Normal",
+    version: 1,
+  });
+  const v1Save = {
+    number: 3,
+    seed: 1053,
+    rosterSize: names.length,
+    mode: "Skeptic",
+    difficulty: "Normal",
+    priorSurprises: 0,
+    recent: [],
+    storyOffset: 7,
+    attempts: [],
+    chosen: [],
+    editing: true,
+  };
+  const restored = restorePuzzle(JSON.stringify(v1Save))!;
+  assert.deepEqual(restored.board, v1Board);
+  assert.equal(restored.progress.version, undefined);
+  // Seed 1053 (v1 Normal Skeptic) reaches Chito via Skeptic pairs and must not false-positive as forced.
+  assert.equal(coverage(v1Board, solve(v1Board).wins, 2).forced, false);
+
+  const v1Expert = generate(5432, "Keeper", {
+    difficulty: "Expert",
+    version: 1,
+  });
+  const v1ExpertSave = { ...v1Save, seed: 5432, mode: "Keeper", difficulty: "Expert" };
+  assert.deepEqual(restorePuzzle(JSON.stringify(v1ExpertSave))?.board, v1Expert);
+
+  for (const bad of [
+    { ...v1Save, version: 3 },
+    { ...v1Save, version: 2, twist: "Skeptic" },
+    { ...v1ExpertSave, version: 1, twist: "Skeptic" },
+    { ...v1ExpertSave, version: 2 },
+    { ...v1ExpertSave, version: 2, mode: "Skeptic", twist: "Skeptic" },
+    { ...v1ExpertSave, version: 2, twist: "Invalid" },
+  ]) {
+    assert.equal(restorePuzzle(JSON.stringify(bad)), undefined);
+  }
+});
+
+test("Mag-BFF decoyTier uses earliest detectable mismatch and coverage tracks double-forced starters", () => {
+  // Chain 0 - 1 - 2 - 3 - 4 with BFF [1, 3]:
+  // Starters [0, 4] -> heard[1]=1, heard[3]=1 (win)
+  // Starters [0, 0] or [0, 2]: wait, use 0 - 1 - 2 - 3 - 4 - 5 with BFF [1, 4]:
+  // Starters [0, 5] -> heard=[0,1,2,2,1,0] (win).
+  // Starters [0, 2] -> heard=[0,1,0,1,2,3]: bff 1 hears at 1, bff 4 hears at 2 -> earliest=1 (tier 1).
+  // Starters [0, 1] -> single BFF starter -> tier 0.
+  const bffBoard: Board = {
+    cast: [0, 1, 2, 3, 4, 5],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+    ],
+    bff: [1, 4],
+  };
+  // Pair [0, 5] reaches everyone and wins; pair [0, 2] reaches everyone, bff hears at 1 & 2 -> tier 1.
+  assert.equal(decoyTier(bffBoard, [0, 2], false), 1);
+  // Pair [0, 1] starts on one BFF only -> tier 0.
+  assert.equal(decoyTier(bffBoard, [0, 1], false), 0);
+  // 1 vs 3 mismatch: add node 6 connected to 5, BFF [1, 5], starters [0, 2] -> heard[1]=1, heard[5]=3 -> earliest=1 (tier 1, not 3!).
+  const bff13: Board = {
+    cast: [0, 1, 2, 3, 4, 5],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+    ],
+    bff: [1, 5],
+  };
+  assert.equal(decoyTier(bff13, [0, 2], false), 1);
+  // 2 vs 3 mismatch: BFF [2, 3], starters [0, 5] -> 0->1(1)->2(2), 5->4(1)->3(2) same;
+  // extend to 7 nodes 0-1-2-3-4-5-6 with BFF [2, 3], starters [0, 6]: heard=[0,1,2,3,2,1,0] -> bff 2 hears at 2, bff 3 hears at 3 -> earliest=2 (tier 2).
+  const bff23: Board = {
+    cast: [0, 1, 2, 3, 4, 5, 6],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+      [5, 6],
+    ],
+    bff: [2, 3],
+  };
+  assert.equal(decoyTier(bff23, [0, 6], false), 2);
+
+  // Double-forced check on a 16-node map: two disconnected-far leaves (0 and 15) on a 16-node chain
+  // where only 0 reaches 0 (wait: 1 also reaches 0). Use keeper blocking so 0 only reachable by 0, and 15 only reachable by 15!
+  const edges: Edge[] = [];
+  for (let i = 0; i < 15; i++) edges.push([i, i + 1]);
+  // One-way 0->1 and 15->14 makes 0 only reachable by 0, and 15 only reachable by 15 -> doubleForced = true!
+  edges[0] = [0, 1, 1];
+  edges[14] = [15, 14, 1];
+  const dblBoard: Board = { cast: ids.slice(), edges };
+  const cov = coverage(dblBoard, [[0, 15]], 2);
+  assert.equal(cov.forced, true);
+  assert.equal(cov.forcedCount, 2);
+  assert.equal(cov.doubleForced, true);
+});
+
+test("Expert combines all 12 rule pairings without consecutive rule repeats", (t) => {
   let draw = 0;
-  let previousMode: string | undefined;
+  let prevMode: string | undefined;
+  let prevTwist: string | undefined;
+  // Walk through all 12 combinations in an order where consecutive items differ in both mode and twist.
+  const order = [0, 4, 8, 9, 1, 5, 6, 10, 2, 3, 7, 11].map(
+    (idx) => expertCombos[idx],
+  );
   t.mock.method(Math, "random", () => {
-    const pool = previousMode
-      ? expertModes.filter((m) => m !== previousMode)
-      : expertModes;
-    const target = expertModes[draw++ % expertModes.length];
-    return (pool.indexOf(target) + 0.5) / pool.length;
+    const pool =
+      prevMode && prevTwist
+        ? expertCombos.filter(
+            (c) => c.mode !== prevMode && c.twist !== prevTwist,
+          )
+        : expertCombos;
+    const target = order[draw++ % order.length];
+    const idx = pool.findIndex(
+      (c) => c.mode === target.mode && c.twist === target.twist,
+    );
+    assert.ok(idx >= 0, `expected ${target.mode}+${target.twist} in pool`);
+    return (idx + 0.5) / pool.length;
   });
   let session: Session | undefined;
-  const twistCounts = { latecomer: 0, skeptic: 0, bff: 0 };
-  for (let i = 0; i < 42; i++) {
-    previousMode = session?.progress.mode;
+  const seenCombos = new Set<string>();
+  const twistCounts = { Latecomer: 0, Skeptic: 0, "Mag-BFF": 0 };
+  for (let i = 0; i < 36; i++) {
+    prevMode = session?.progress.mode;
+    prevTwist = session?.progress.twist;
     session = nextPuzzle(session, 5432 + i, i === 0 ? "Expert" : undefined);
     const { board, progress } = session;
-    assert.equal(progress.mode, expertModes[i % expertModes.length]);
+    const expected = order[i % order.length];
+    assert.equal(progress.mode, expected.mode);
+    assert.equal(progress.twist, expected.twist);
+    assert.equal(progress.version, 2);
     assert.equal(progress.difficulty, "Expert");
-    if (previousMode) assert.notEqual(progress.mode, previousMode);
+    if (prevMode) assert.notEqual(progress.mode, prevMode);
+    if (prevTwist) assert.notEqual(progress.twist, prevTwist);
+    seenCombos.add(`${progress.mode}+${progress.twist}`);
+    twistCounts[progress.twist!]++;
     assert.ok(
       board.keeper !== undefined ||
         board.slow !== undefined ||
@@ -386,18 +558,14 @@ test("Expert combines balanced rules with one solution and a strong disjoint dec
     assert.ok(
       board.latecomer !== undefined || board.skeptic !== undefined || board.bff,
     );
-    if (board.latecomer !== undefined) twistCounts.latecomer++;
-    if (board.skeptic !== undefined) twistCounts.skeptic++;
-    if (board.bff) twistCounts.bff++;
     checkQuality(board, true);
     verifyDistances(board);
     assert.deepEqual(restorePuzzle(JSON.stringify(progress)), session);
   }
-  assert.ok(
-    twistCounts.latecomer >= 8 &&
-      twistCounts.skeptic >= 8 &&
-      twistCounts.bff >= 8,
-  );
+  assert.equal(seenCombos.size, 12);
+  assert.equal(twistCounts.Latecomer, 12);
+  assert.equal(twistCounts.Skeptic, 12);
+  assert.equal(twistCounts["Mag-BFF"], 12);
 });
 
 test("endless games stay solvable across all modes, beyond a year of boards", (t) => {

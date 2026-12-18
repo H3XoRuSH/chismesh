@@ -24,7 +24,7 @@ You can test as many distinct pairs as you want on the same board, while duplica
 
 ## Puzzle modes
 
-Open **Settings** from the gear icon to turn sound on or off and switch between **Normal** and **Expert**. Each mode saves its own puzzle. Both use a 4×4 map, two starters and three rounds. Normal draws from the nine variants below. Expert pairs Latecomer, Skeptic or Mag-BFF with Keeper, Slow, One-way or Surprise. Each difficulty avoids repeating recent graph degree signatures.
+Open **Settings** from the gear icon to turn sound on or off and switch between **Normal** and **Expert**. Each mode saves its own puzzle. Both use a 4×4 map, two starters and three rounds. Normal draws from the nine variants below. Expert rotates across all 12 pairings of Latecomer, Skeptic or Mag-BFF with Keeper, Slow, One-way or Surprise without repeating either rule back-to-back. Each difficulty avoids repeating recent graph degree signatures.
 
 | Mode | Active rules | Propagation effect |
 | --- | --- | --- |
@@ -46,9 +46,10 @@ The generator checks every legal starting pair. New boards must pass these check
 - Every required neighbor has a possible incoming source, or two for the Skeptic.
 - One near miss or timing trap shares a starter with a solution. Another misses just one person (or fails only on timing) and shares neither starter with any solution. In Expert this decoy must have high combined outgoing links without locking out the top hub from winning.
 - The two most connected eligible senders cannot win together. Picking both best friends or starting with the Keeper cannot solve the puzzle.
-- Removing any special role or converting the arrows to two-way links must change which legal pairs win.
+- Removing any special role (excluding the Keeper as a starter) or converting the arrows to two-way links must change which legal pairs win.
+- Quality scoring in `v2` penalizes forced and double-forced starters, proportional tied greedy picks, trivial round-0/1 decoys, and uses pair-aware Skeptic coverage.
 
-Saved puzzles from earlier versions use the original generator until you advance.
+Saved puzzles from earlier generator versions (`Legacy` and `v1`) keep their original boards until you advance.
 
 ## Getting started
 
@@ -84,7 +85,8 @@ npm start
 | `npm run dev` | `next dev --webpack` | Runs the local dev server and enables `/workbench/`. |
 | `npm run build` | `next build --webpack` | Exports the static site to `out/`. |
 | `npm start` | `scripts/serve.mjs` | Serves `out/` on `127.0.0.1:3000` (or `PORT`). |
-| `npm run generate -- [Mode] [Seed] [Difficulty]` | `scripts/generate.ts` | Prints a validated board as JSON. Defaults to Classic and Normal. For example, run `npm run generate -- Skeptic 42 Expert`. |
+| `npm run generate -- [Mode] [Seed] [Difficulty] [Twist]` | `scripts/generate.ts` | Prints a validated board as JSON. Defaults to Classic and Normal. Pass an optional Expert twist for exact `v2` reproduction, e.g. `npm run generate -- Surprise 42 Expert Latecomer`. |
+| `npm run benchmark -- [--compare] [--count N] [--version 1\|2]` | `scripts/benchmark.ts` | Benchmarks latency and quality metrics across all Normal modes and all 12 Expert combinations. |
 | `npm run check` | `tsc --noEmit` | Runs TypeScript type-checking across the workspace. |
 | `npm test` | `tests/engine.test.ts` | Runs engine, generator, cast, and persistence tests with `node:test`. |
 | `npm run test:browser` | `tests/browser.mjs` | Runs Playwright end-to-end checks against a running server. |
@@ -110,10 +112,12 @@ app/
 lib/
   game.ts            Propagation simulator (simulate), exhaustive solver (solve), and neighbor roster
   portraits.ts       Shared tile positions for building and displaying the portrait sheet
-  generator.ts       Seeded planar graph generator (generate), mode rules, and validator (evaluate)
-  session.ts         Puzzle progression, cast rotation (at least 6 new neighbors per puzzle), and save validation
+  generator.ts       Seeded planar graph generator (generate), v2/v1/Legacy versioning, mode rules, and validator (evaluate)
+  quality.ts         Pair-aware Skeptic coverage, proportional greedy scoring, decoy tiers, and graph metrics
+  session.ts         Puzzle progression, 12-combo Expert rotation, decoupled cast checks, and save validation
   rumors.ts          Filipino rumor and surprise-mode story pairs with win punchlines
 scripts/
+  benchmark.ts       Repeatable v1 vs v2 generator quality and latency benchmark
   generate.ts        CLI board generator
   serve.mjs          Local static server for out/
 tests/

@@ -8,13 +8,21 @@ import {
   type Pair,
 } from "./game.ts";
 import {
-  generate,
-  modes,
+  castForSeed,
+  currentVersion,
+  expertBases,
+  expertCombos,
   expertModes,
+  generate,
   legacyModes,
+  modes,
   signature,
-  type Mode,
+  twists,
   type Difficulty,
+  type ExpertBase,
+  type GeneratorRevision,
+  type Mode,
+  type Twist,
 } from "./generator.ts";
 import { rumors, surprises } from "./rumors.ts";
 
@@ -26,6 +34,10 @@ export type Progress = {
   mode: Mode;
   // Missing on saves that predate the new board filters.
   difficulty?: Difficulty;
+  // Missing on v1 and Legacy saves; v2 uses decoupled cast and refined scoring.
+  version?: GeneratorRevision;
+  // Present on v2 Expert saves so all 12 rule pairings are explicit and balanced.
+  twist?: Twist;
   priorSurprises: number;
   recent: string[];
   storyOffset: number;
@@ -34,6 +46,30 @@ export type Progress = {
   editing: boolean;
 };
 export type Session = { progress: Progress; board: Board };
+
+function activeExpertCombo(
+  b: Board,
+): { mode?: ExpertBase; twist?: Twist } {
+  const mode: ExpertBase | undefined =
+    b.secret !== undefined
+      ? "Surprise"
+      : b.keeper !== undefined
+        ? "Keeper"
+        : b.slow !== undefined
+          ? "Slow"
+          : b.edges.some((e) => e[2])
+            ? "One-way"
+            : undefined;
+  const twist: Twist | undefined =
+    b.latecomer !== undefined
+      ? "Latecomer"
+      : b.skeptic !== undefined
+        ? "Skeptic"
+        : b.bff
+          ? "Mag-BFF"
+          : undefined;
+  return { mode, twist };
+}
 
 export function storyFor({
   mode,
@@ -56,42 +92,65 @@ export function nextPuzzle(
   const recent = previous
     ? [...previous.progress.recent, signature(previous.board)].slice(-5)
     : [];
-  const choices = difficulty === "Expert" ? expertModes : modes;
-  const pool = previous
-    ? choices.filter((m) => m !== previous.progress.mode)
-    : choices;
-  const mode = pool[Math.floor(Math.random() * pool.length)];
+  let mode: Mode;
+  let twist: Twist | undefined;
+  if (difficulty === "Expert") {
+    const prev =
+      previous?.progress.difficulty === "Expert"
+        ? activeExpertCombo(previous.board)
+        : undefined;
+    const pool = prev
+      ? expertCombos.filter(
+          (c) => c.mode !== prev.mode && c.twist !== prev.twist,
+        )
+      : expertCombos;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    mode = picked.mode;
+    twist = picked.twist;
+  } else {
+    const pool = previous
+      ? modes.filter((m) => m !== previous.progress.mode)
+      : modes;
+    mode = pool[Math.floor(Math.random() * pool.length)];
+  }
   const priorSurprises = previous
     ? previous.progress.priorSurprises +
       Number(previous.progress.mode === "Surprise")
     : 0;
   // Keep the seed self-contained so the workbench can reproduce a board.
-  const draw = () => generate(seed, mode, { difficulty });
-  let board = draw();
   const lastCast = new Set(previous?.board.cast);
-  while (
-    recent.includes(signature(board)) ||
-    board.cast.filter((id) => !lastCast.has(id)).length < 6
-  ) {
+  const castOk = (s: number) =>
+    !previous ||
+    castForSeed(s, names.length).filter((id) => !lastCast.has(id)).length >= 6;
+  const draw = () =>
+    generate(seed, mode, {
+      difficulty,
+      version: currentVersion,
+      twist,
+    });
+  while (!castOk(seed)) seed = (seed + 1) >>> 0;
+  let board = draw();
+  while (recent.includes(signature(board))) {
     seed = (seed + 1) >>> 0;
+    while (!castOk(seed)) seed = (seed + 1) >>> 0;
     board = draw();
   }
-  return {
-    board,
-    progress: {
-      number,
-      seed,
-      rosterSize: names.length,
-      mode,
-      difficulty,
-      priorSurprises,
-      recent,
-      storyOffset: previous?.progress.storyOffset ?? seed,
-      attempts: [],
-      chosen: [],
-      editing: true,
-    },
+  const progress: Progress = {
+    number,
+    seed,
+    rosterSize: names.length,
+    mode,
+    difficulty,
+    version: currentVersion,
+    ...(twist ? { twist } : {}),
+    priorSurprises,
+    recent,
+    storyOffset: previous?.progress.storyOffset ?? seed,
+    attempts: [],
+    chosen: [],
+    editing: true,
   };
+  return { board, progress };
 }
 
 // Only a small save record is needed. The mode and seed recreate the exact same map.
@@ -129,6 +188,17 @@ export function restorePuzzle(raw: string | null): Session | undefined {
         p.difficulty !== "Expert") ||
       (p.difficulty === "Expert" &&
         !expertModes.some((mode) => mode === p.mode)) ||
+      (p.version !== undefined && p.version !== 1 && p.version !== 2) ||
+      (p.version === 2 && p.difficulty === undefined) ||
+      (p.version === 2 &&
+        p.difficulty === "Expert" &&
+        (p.twist === undefined ||
+          !expertBases.some((mode) => mode === p.mode))) ||
+      (p.twist !== undefined &&
+        (!twists.includes(p.twist) ||
+          p.difficulty !== "Expert" ||
+          p.version !== 2 ||
+          !expertBases.some((mode) => mode === p.mode))) ||
       !Number.isSafeInteger(p.priorSurprises) ||
       p.priorSurprises < 0 ||
       p.priorSurprises >= p.number
@@ -145,6 +215,8 @@ export function restorePuzzle(raw: string | null): Session | undefined {
     const board = generate(p.seed, p.mode, {
       rosterSize,
       difficulty: p.difficulty ?? "Legacy",
+      version: p.version ?? 1,
+      twist: p.twist,
     });
     const valid = (picks: number[]) =>
       Array.isArray(picks) &&

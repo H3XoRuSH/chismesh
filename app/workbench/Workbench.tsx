@@ -3,12 +3,17 @@
 import { useMemo, useState } from "react";
 import { MapView, rules } from "../Board";
 import {
+  currentVersion,
   evaluate,
+  expertBases,
+  expertModes,
   generate,
   modes,
-  expertModes,
+  twists,
   type Difficulty,
+  type GeneratorRevision,
   type Mode,
+  type Twist,
 } from "../../lib/generator";
 import {
   goal,
@@ -54,7 +59,15 @@ export default function Workbench() {
   const [seed, setSeed] = useState(1);
   const [max, setMax] = useState(2);
   const [difficulty, setDifficulty] = useState<Difficulty>("Normal");
+  const [genVersion, setGenVersion] = useState<GeneratorRevision | "Legacy">(
+    currentVersion,
+  );
+  const [twist, setTwist] = useState<Twist | "Auto">("Latecomer");
   const choices = difficulty === "Expert" ? expertModes : modes;
+  const usesExplicitTwist =
+    genVersion === 2 &&
+    difficulty === "Expert" &&
+    expertBases.some((m) => m === mode);
   const [board, setBoard] = useState<Board>(() => generate(1, "Classic"));
   const [picks, setPicks] = useState<number[]>([]);
   const [edit, setEdit] = useState(false);
@@ -63,8 +76,11 @@ export default function Workbench() {
   const [round, setRound] = useState(3);
   const { wins, near } = useMemo(() => solve(board), [board]);
   const issue = useMemo(
-    () => evaluate(board, difficulty, max),
-    [board, difficulty, max],
+    () =>
+      genVersion === "Legacy"
+        ? evaluate(board, "Legacy", max, 1)
+        : evaluate(board, difficulty, max, genVersion),
+    [board, difficulty, max, genVersion],
   );
   const result = picks.length === 2 ? simulate(board, picks) : undefined;
   function reset(b: Board) {
@@ -91,7 +107,19 @@ export default function Workbench() {
   }
   function reroll(value: number) {
     try {
-      reset(generate(value, mode, { maxWins: max, difficulty }));
+      const effectiveDifficulty =
+        genVersion === "Legacy" ? "Legacy" : difficulty;
+      const effectiveVersion: GeneratorRevision =
+        genVersion === "Legacy" ? 1 : genVersion;
+      reset(
+        generate(value, mode, {
+          maxWins: max,
+          difficulty: effectiveDifficulty,
+          version: effectiveVersion,
+          twist:
+            usesExplicitTwist && twist !== "Auto" ? twist : undefined,
+        }),
+      );
       setSeed(value);
     } catch {
       setHint("Try another seed or a higher win limit.");
@@ -191,6 +219,12 @@ export default function Workbench() {
                 setSeed(current.progress.seed);
                 setMode(current.progress.mode);
                 setDifficulty(current.progress.difficulty ?? "Normal");
+                setGenVersion(
+                  current.progress.difficulty === undefined
+                    ? "Legacy"
+                    : (current.progress.version ?? 1),
+                );
+                setTwist(current.progress.twist ?? "Auto");
                 setMax(current.progress.difficulty === "Expert" ? 1 : 2);
                 reset(current.board);
               } catch {
@@ -207,13 +241,32 @@ export default function Workbench() {
               onChange={(e) => {
                 const level = e.target.value as Difficulty;
                 setDifficulty(level);
+                if (genVersion === "Legacy") setGenVersion(currentVersion);
                 setMax(level === "Expert" ? 1 : 2);
-                if (level === "Expert" && !expertModes.some((m) => m === mode))
-                  setMode("Keeper");
+                if (level === "Expert") {
+                  if (!expertBases.some((m) => m === mode)) setMode("Keeper");
+                  if (twist === "Auto") setTwist("Latecomer");
+                }
               }}
             >
               <option>Normal</option>
               <option>Expert</option>
+            </select>
+            <select
+              aria-label="Generator"
+              value={String(genVersion)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setGenVersion(
+                  val === "Legacy"
+                    ? "Legacy"
+                    : (Number(val) as GeneratorRevision),
+                );
+              }}
+            >
+              <option value="2">v2</option>
+              <option value="1">v1</option>
+              <option value="Legacy">Legacy</option>
             </select>
             <select
               aria-label="Mode"
@@ -224,6 +277,18 @@ export default function Workbench() {
                 <option key={m}>{m}</option>
               ))}
             </select>
+            {usesExplicitTwist && (
+              <select
+                aria-label="Twist"
+                value={twist}
+                onChange={(e) => setTwist(e.target.value as Twist | "Auto")}
+              >
+                <option value="Auto">Auto twist</option>
+                {twists.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            )}
             <label>
               Seed{" "}
               <input

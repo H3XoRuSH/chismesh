@@ -8,6 +8,7 @@
     "build": "next build --webpack",
     "start": "node scripts/serve.mjs",
     "generate": "node --experimental-strip-types scripts/generate.ts",
+    "benchmark": "node --experimental-strip-types scripts/benchmark.ts",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "check": "tsc --noEmit",
     "test:browser": "node --experimental-strip-types tests/browser.mjs"
