@@ -27,6 +27,24 @@ import {
 import { rumors, surprises } from "./rumors.ts";
 
 export const saveKey = "chismis-endless-v1";
+export const streakKey = "chismis-streak-v1";
+export type Streaks = Record<Difficulty, number>;
+export const emptyStreaks: Streaks = { Normal: 0, Expert: 0 };
+
+export function restoreStreaks(raw: string | null): Streaks {
+  if (!raw) return { ...emptyStreaks };
+  try {
+    const data = JSON.parse(raw);
+    const valid = (n: unknown) =>
+      typeof n === "number" && Number.isSafeInteger(n) && n >= 0 ? n : 0;
+    return {
+      Normal: valid(data?.Normal),
+      Expert: valid(data?.Expert),
+    };
+  } catch {
+    return { ...emptyStreaks };
+  }
+}
 export type Progress = {
   number: number;
   seed: number;

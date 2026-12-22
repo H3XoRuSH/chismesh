@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   nextPuzzle,
   restorePuzzle,
+  restoreStreaks,
   storyFor,
   type Session,
 } from "../lib/session.ts";
@@ -620,4 +621,21 @@ test("endless games stay solvable across all modes, beyond a year of boards", (t
     verifyDistances(b);
   }
   assert.equal(seen.size, names.length);
+});
+
+test("streak storage restores valid counts and rejects invalid values", () => {
+  assert.deepEqual(restoreStreaks(null), { Normal: 0, Expert: 0 });
+  assert.deepEqual(restoreStreaks("{bad"), { Normal: 0, Expert: 0 });
+  assert.deepEqual(
+    restoreStreaks(JSON.stringify({ Normal: 4, Expert: 2 })),
+    { Normal: 4, Expert: 2 },
+  );
+  assert.deepEqual(
+    restoreStreaks(JSON.stringify({ Normal: -1, Expert: 1.5 })),
+    { Normal: 0, Expert: 0 },
+  );
+  assert.deepEqual(restoreStreaks(JSON.stringify({ Normal: 7 })), {
+    Normal: 7,
+    Expert: 0,
+  });
 });

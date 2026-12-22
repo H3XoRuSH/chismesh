@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
-import { saveKey, restorePuzzle } from "../lib/session.ts";
+import { saveKey, streakKey, restorePuzzle } from "../lib/session.ts";
 import {
   solve,
   simulate,
@@ -139,12 +139,17 @@ try {
   for (const width of [320, 360, 390, 768, 812, 1024, 1440]) {
     await p.setViewportSize({ width, height: 800 });
     assert.equal(await p.locator("header > :not(h1, nav)").count(), 0);
+    assert.equal(await p.locator("header .kofi").count(), 0);
     const support = p.getByRole("link", { name: "Support on Ko-fi" });
-    assert.equal(await support.count(), 1);
-    assert.equal(
-      await support.getAttribute("href"),
-      "https://ko-fi.com/gabsamonte",
-    );
+    if (width > 800) {
+      assert.equal(await support.count(), 1);
+      assert.equal(
+        await support.getAttribute("href"),
+        "https://ko-fi.com/gabsamonte",
+      );
+    } else {
+      assert.equal(await support.count(), 0);
+    }
     assert.ok(
       await p.evaluate(
         () =>
@@ -176,6 +181,14 @@ try {
   const sound = settings.getByRole("switch", { name: "Sound" });
   assert.ok(await button("Expert").isHidden());
   await button("Settings").click();
+  const mobileSupport = settings.getByRole("link", {
+    name: "Support on Ko-fi",
+  });
+  assert.equal(await mobileSupport.count(), 1);
+  assert.equal(
+    await mobileSupport.getAttribute("href"),
+    "https://ko-fi.com/gabsamonte",
+  );
   assert.equal(await sound.getAttribute("aria-checked"), "true");
   await sound.click();
   assert.equal(await sound.getAttribute("aria-checked"), "false");
@@ -227,13 +240,23 @@ try {
     assert.equal(await action().innerText(), "Next puzzle");
   }
   await checkWin();
+  assert.equal(await p.locator(".streak").innerText(), "1");
   await p.reload();
   await checkWin();
+  assert.equal(await p.locator(".streak").innerText(), "1");
   const requestsBeforeNext = portraitRequests.length;
   await button("Next puzzle").click();
   assert.equal(JSON.parse(await saveData()).number, 2);
   await p.getByRole("heading", { name: "Pick two neighbors" }).waitFor();
-  await checkCast(restorePuzzle(await saveData()).board);
+  assert.equal(await p.locator(".streak").innerText(), "1");
+  // Skipping after making a pick resets the streak, and Undo restores it.
+  const nextBoard = restorePuzzle(await saveData()).board;
+  await person(ids.find((i) => canStart(nextBoard, i))).click();
+  await button("Next puzzle").click();
+  assert.equal(await p.locator(".streak").innerText(), "0");
+  await button("Undo").click();
+  assert.equal(await p.locator(".streak").innerText(), "1");
+  await checkCast(nextBoard);
   assert.equal(portraitRequests.length, requestsBeforeNext);
   await resetFixture();
   await p.reload();
@@ -262,6 +285,7 @@ try {
   await button("How to play").click();
   await button("Show one solution").click();
   await button("Back to my result").waitFor();
+  assert.equal(await p.locator(".streak").innerText(), "0");
   assert.ok(await button("Share result").isHidden());
   assert.equal(await saveData(), beforePreview);
   await button("Back to my result").click();
@@ -269,6 +293,7 @@ try {
   await pick(wins[0]);
   await action().click();
   await checkWin();
+  assert.equal(await p.locator(".streak").innerText(), "0");
   assert.equal(JSON.parse(await saveData()).attempts.length, 6);
   await button("Next puzzle").click();
   assert.equal(JSON.parse(await saveData()).number, 2);
@@ -457,8 +482,11 @@ try {
     )
     .slice(0, 3);
   await phone.addInitScript(
-    ([key, data]) => localStorage.setItem(key, data),
-    [saveKey, JSON.stringify(fixture)],
+    ([key, data, sKey]) => {
+      localStorage.setItem(key, data);
+      localStorage.setItem(sKey, JSON.stringify({ Normal: 12, Expert: 0 }));
+    },
+    [saveKey, JSON.stringify(fixture), streakKey],
   );
   await phone.goto(url);
   await phone.locator(".rules div").nth(2).waitFor();

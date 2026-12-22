@@ -12,6 +12,7 @@ import {
   ArrowRight,
   CircleHelp,
   Coffee,
+  Flame,
   MessageCircleMore,
   Settings,
   Volume2,
@@ -19,11 +20,15 @@ import {
   X,
 } from "lucide-react";
 import {
+  emptyStreaks,
   storyFor,
   nextPuzzle,
   restorePuzzle,
+  restoreStreaks,
   saveKey,
+  streakKey,
   type Session,
+  type Streaks,
 } from "../lib/session";
 import {
   canStart,
@@ -46,7 +51,7 @@ function Logo() {
   return <h1 className="logo">ChisMesh</h1>;
 }
 
-function KoFiLink() {
+function KoFiLink({ label = "Ko-fi" }: { label?: string }) {
   return (
     <a
       className="kofi"
@@ -57,7 +62,7 @@ function KoFiLink() {
       title="Support on Ko-fi"
     >
       <Coffee size={18} aria-hidden="true" />
-      <span>Ko-fi</span>
+      <span>{label}</span>
     </a>
   );
 }
@@ -105,9 +110,13 @@ function Tutorial() {
 
 export default function Game() {
   const [session, setSession] = useState<Session>();
+  const [streaks, setStreaks] = useState<Streaks>(emptyStreaks);
   const sheet = useRef<HTMLImageElement>(null);
   const [portraitsReady, setPortraitsReady] = useState<boolean>();
-  const [skipped, setSkipped] = useState<Session>();
+  const [skipped, setSkipped] = useState<{
+    session: Session;
+    streak: number;
+  }>();
   const parked = useRef<Session | undefined>(undefined);
   const [sound, setSound] = useState(true);
   const settings = useRef<HTMLDialogElement>(null);
@@ -120,6 +129,16 @@ export default function Game() {
     setSession(value);
     try {
       localStorage.setItem(saveKey, JSON.stringify(value.progress));
+    } catch {
+      setTemporary(true);
+    }
+  }
+
+  function setModeStreak(difficulty: Difficulty, count: number) {
+    const next = { ...streaks, [difficulty]: Math.max(0, count) };
+    setStreaks(next);
+    try {
+      localStorage.setItem(streakKey, JSON.stringify(next));
     } catch {
       setTemporary(true);
     }
@@ -197,6 +216,7 @@ export default function Game() {
     let saved: Session | undefined;
     try {
       saved = restorePuzzle(localStorage.getItem(saveKey));
+      setStreaks(restoreStreaks(localStorage.getItem(streakKey)));
     } catch {
       setTemporary(true);
     }
@@ -204,6 +224,10 @@ export default function Game() {
     else save(nextPuzzle());
 
     function sync(event: StorageEvent) {
+      if (event.key === streakKey) {
+        setStreaks(restoreStreaks(event.newValue));
+        return;
+      }
       if (event.key !== saveKey) return;
       const current = restorePuzzle(event.newValue);
       if (current) {
@@ -236,17 +260,20 @@ export default function Game() {
         </noscript>
       </main>
     );
+  const difficulty: Difficulty = session.progress.difficulty ?? "Normal";
   return (
     <PortraitsAvailable value={portraitsReady}>
       <Puzzle
         key={
-          (session.progress.difficulty ?? "Normal") +
+          difficulty +
           "-" +
           session.progress.number +
           "-" +
           revision
         }
         session={session}
+        streak={streaks[difficulty]}
+        setStreak={(count) => setModeStreak(difficulty, count)}
         settingsButton={
           <button
             ref={gear}
@@ -311,6 +338,7 @@ export default function Game() {
             Expert combines rules and has one winning pair. Each mode saves your
             progress separately.
           </p>
+          <KoFiLink label="Support on Ko-fi" />
         </article>
       </dialog>
     </PortraitsAvailable>
@@ -319,6 +347,8 @@ export default function Game() {
 
 function Puzzle({
   session,
+  streak,
+  setStreak,
   settingsButton,
   save,
   skipped,
@@ -329,10 +359,12 @@ function Puzzle({
   temporary,
 }: {
   session: Session;
+  streak: number;
+  setStreak: (count: number) => void;
   settingsButton: ReactNode;
   save: (state: Session) => void;
-  skipped?: Session;
-  setSkipped: (state?: Session) => void;
+  skipped?: { session: Session; streak: number };
+  setSkipped: (state?: { session: Session; streak: number }) => void;
   sound: boolean;
   enableAudio: () => void;
   tone: (pitch: number) => void;
@@ -345,6 +377,7 @@ function Puzzle({
   const phase = playing ? "play" : editing ? "edit" : "result";
   const [round, setRound] = useState(0);
   const [solution, setSolution] = useState<Pair>();
+  const [peeked, setPeeked] = useState(false);
   const [hint, setHint] = useState("");
   const [modal, setModal] = useState<"help" | "rumor">("help");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -358,13 +391,28 @@ function Puzzle({
   const duplicate =
     chosen.length === 2 && attempts.some((p) => samePair(p, chosen as Pair));
   const target = goal(b);
+  const displayStreak =
+    playing && result?.won && !peeked ? Math.max(0, streak - 1) : streak;
+
+  function revealSolution() {
+    setSolution(solve(b).wins[0]);
+    if (!peeked) {
+      setPeeked(true);
+      if (streak > 0) setStreak(0);
+    }
+  }
 
   function next() {
-    setSkipped(
-      !finished && (attempts.length > 0 || chosen.length > 0)
-        ? session
-        : undefined,
-    );
+    if (!finished) {
+      setSkipped(
+        attempts.length > 0 || chosen.length > 0
+          ? { session, streak }
+          : undefined,
+      );
+      if (streak > 0) setStreak(0);
+    } else {
+      setSkipped(undefined);
+    }
     save(nextPuzzle(session));
     window.scrollTo(0, 0);
   }
@@ -373,7 +421,8 @@ function Puzzle({
     if (!skipped) return;
     const previous = skipped;
     setSkipped(undefined);
-    save(previous);
+    save(previous.session);
+    if (previous.streak !== streak) setStreak(previous.streak);
   }
 
   const playTone = useEffectEvent((pitch: number) => {
@@ -411,14 +460,17 @@ function Puzzle({
 
   function submit() {
     if (locked || chosen.length !== 2 || duplicate) return;
+    const pair = chosen as Pair;
+    const won = simulate(b, pair).won;
     save({
       board: b,
       progress: {
         ...progress,
-        attempts: [...attempts, chosen as Pair],
+        attempts: [...attempts, pair],
         editing: false,
       },
     });
+    if (won && !peeked) setStreak(streak + 1);
     if (sound) enableAudio();
     setHint("");
     setRound(0);
@@ -510,7 +562,24 @@ function Puzzle({
       <header>
         <Logo />
         <nav>
-          <KoFiLink />
+          <span
+            className={"streak" + (displayStreak > 0 ? " active" : "")}
+            aria-label={
+              displayStreak === 1
+                ? "1-puzzle streak"
+                : displayStreak + "-puzzle streak"
+            }
+            title={
+              displayStreak === 1
+                ? "1 puzzle solved in a row"
+                : displayStreak + " puzzles solved in a row"
+            }
+          >
+            <Flame size={15} aria-hidden="true" />
+            <span key={displayStreak} className="streakNum">
+              {displayStreak}
+            </span>
+          </span>
           <button
             className={"icon storyButton" + (finished ? " hasPayoff" : "")}
             aria-label={
@@ -633,7 +702,7 @@ function Puzzle({
                 <button
                   type="button"
                   className="textBtn solutionBtn"
-                  onClick={() => setSolution(solve(b).wins[0])}
+                  onClick={revealSolution}
                 >
                   Peek at a solution
                 </button>
@@ -688,7 +757,7 @@ function Puzzle({
                   className="textBtn"
                   onClick={() => {
                     dialog.current?.close();
-                    setSolution(solve(b).wins[0]);
+                    revealSolution();
                   }}
                 >
                   Show one solution
