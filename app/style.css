@@ -160,24 +160,27 @@ footer {
   color: var(--muted);
   font-size: 0.75rem;
 }
-.kofi {
+.bygab {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
   min-height: 44px;
-  gap: 6px;
-  color: var(--ink);
+  color: var(--muted);
   text-decoration: none;
-  font-size: 0.875rem;
-  font-weight: 550;
-  white-space: nowrap;
+  transition: color 0.15s ease;
 }
-.kofi:hover {
-  color: var(--link);
+.bygab:hover,
+.bygab:focus-visible {
+  color: var(--ink);
 }
-.settings .kofi {
-  display: none;
+.bygab svg {
+  height: 15px;
+  width: auto;
+  fill: currentColor;
+  transform: translateY(1px);
+}
+.bygab .bygabPeriod {
+  fill: var(--signal);
 }
 
 .layout {
@@ -698,7 +701,7 @@ article :last-child {
 .textBtn:enabled:active,
 .help:active,
 .icon:active,
-.kofi:active {
+.bygab:active {
   color: var(--link);
   opacity: 0.78;
 }
@@ -768,7 +771,7 @@ article :last-child {
     grid-template-columns: minmax(0, 1fr) minmax(0, auto);
     grid-template-rows:
       auto auto auto minmax(280px, 1fr)
-      auto auto auto;
+      auto auto auto auto;
     grid-template-areas:
       "head head"
       "rumor rumor"
@@ -776,7 +779,8 @@ article :last-child {
       "map map"
       "hint hint"
       "primary next"
-      "storage storage";
+      "storage storage"
+      "brand brand";
   }
   .game header {
     grid-area: head;
@@ -803,26 +807,22 @@ article :last-child {
     width: 13px;
     height: 13px;
   }
-  .settings .kofi {
-    display: flex;
-    justify-content: flex-start;
-    width: 100%;
-    min-height: 52px;
-    margin-top: 18px;
-    padding-top: 14px;
-    border-top: 1px solid var(--rule);
-    gap: 9px;
-    font-size: 0.9375rem;
-    font-weight: 600;
-  }
-  .game .help span,
-  .game footer .kofi {
+  .game .help span {
     display: none;
   }
   .game .layout,
   .game .actions,
   .game footer {
     display: contents;
+  }
+  .game .bygab {
+    grid-area: brand;
+    justify-self: center;
+    min-height: 36px;
+    margin-top: 2px;
+  }
+  .game .bygab svg {
+    height: 14px;
   }
   .game .rumor {
     padding: clamp(10px, 1.5dvh, 17px) 15px;
@@ -1011,8 +1011,8 @@ article :last-child {
   .game {
     max-width: 870px;
     grid-template-columns: minmax(284px, 1.15fr) minmax(0, 1fr) auto;
-    grid-template-rows: auto auto minmax(auto, 1fr) auto auto auto;
-    grid-template-areas: "map head head" "map rumor rumor" "map controls controls" "map hint hint" "map primary next" "map storage storage";
+    grid-template-rows: auto auto minmax(auto, 1fr) auto auto auto auto;
+    grid-template-areas: "map head head" "map rumor rumor" "map controls controls" "map hint hint" "map primary next" "map storage storage" "map brand brand";
   }
   .game .boardWrap {
     margin-right: clamp(8px, 2vw, 16px);
@@ -1077,7 +1077,7 @@ article :last-child {
   .game .logo {
     font-size: 1.4375rem;
   }
-  .game footer svg {
+  .game footer button svg {
     display: none;
   }
   .game .actions .primary,
